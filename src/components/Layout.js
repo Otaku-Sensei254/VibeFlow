@@ -4,6 +4,7 @@ import { useAuth } from "../context/AuthContext";
 import { useTheme } from "../context/ThemeContext";
 import NotificationToast from "../components/NotificationToast";
 import CookieConsent from "../components/CookieConsent";
+import PillNav from "./PillNav";
 import {
   FiMenu, FiX, FiGrid, FiMessageCircle,
   FiBell, FiUser, FiLogOut, FiLogIn,
@@ -80,19 +81,36 @@ export default function Layout() {
         { to: "/login", label: "Log in", icon: FiLogIn },
       ];
 
-  const bottomLinks = user
+  const bottomItems = user
     ? [
-        { to: "/feed", label: "Feed", icon: FiGrid },
-        { to: "/currents", label: "Currents", icon: FiPlayCircle },
-        { to: "/chat", label: "Chat", icon: FiMessageCircle },
-        { to: "/notifications", label: "Alerts", icon: FiBell },
-        { to: `/profile/${user.username}`, label: "Profile", icon: FiUser },
+        { label: 'Feed', href: '/feed', icon: <FiGrid size={20} /> },
+        { label: 'Currents', href: '/currents', icon: <FiPlayCircle size={20} /> },
+        { label: 'Chat', href: '/chat', icon: <FiMessageCircle size={20} /> },
+        { label: 'Alerts', href: '/notifications', icon: <FiBell size={20} /> },
+        {
+          label: 'Profile',
+          href: `/profile/${user.username}`,
+          icon: (
+            <img
+              src={user.avatar_url || `https://ui-avatars.com/api/?name=${user.username}&background=0d9488&color=fff&bold=true`}
+              alt={user.username}
+              className="w-6 h-6 rounded-full object-cover ring-2 ring-white/80 dark:ring-zinc-700"
+            />
+          )
+        }
       ]
     : [
-        { to: "/feed", label: "Feed", icon: FiGrid },
-        { to: "/currents", label: "Currents", icon: FiPlayCircle },
-        { to: "/login", label: "Log in", icon: FiLogIn },
+        { label: 'Feed', href: '/feed', icon: <FiGrid size={20} /> },
+        { label: 'Currents', href: '/currents', icon: <FiPlayCircle size={20} /> },
+        { label: 'Log in', href: '/login', icon: <FiLogIn size={20} /> }
       ];
+
+  const activeBottomHref =
+    bottomItems.find(
+      (item) =>
+        location.pathname === item.href ||
+        (item.href !== "/feed" && location.pathname.startsWith(`${item.href}/`))
+    )?.href || location.pathname;
 
   return (
     <div className="min-h-screen bg-white dark:bg-zinc-950 text-gray-900 dark:text-gray-100">
@@ -215,7 +233,7 @@ export default function Layout() {
                       onClick={() => setProfileOpen(false)}
                       className="flex items-center gap-3 px-4 py-2.5 text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700/50 transition"
                     >
-                      <svg className="w-4 h-4 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.066 2.573c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.573 1.066c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.066-2.573c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" /><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" /></svg>
+                      <svg className="w-4 h-4 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.066 2.573c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.573 1.066c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.066-2.573c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94 1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" /><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" /></svg>
                       Settings
                     </Link>
                     <div className="border-t border-gray-100 dark:border-gray-700 mt-1 pt-1">
@@ -309,7 +327,7 @@ export default function Layout() {
                 onClick={() => setMenuOpen(false)}
                 className="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm hover:bg-gray-100 dark:hover:bg-gray-700 transition"
               >
-                <svg className="w-[18px] h-[18px] text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.066 2.573c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.573 1.066c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.066-2.573c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" /><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" /></svg>
+                <svg className="w-[18px] h-[18px] text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.066 2.573c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.573 1.066c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.066-2.573c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94 1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" /><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" /></svg>
                 Settings
               </Link>
               <button
@@ -428,46 +446,36 @@ export default function Layout() {
       <NotificationToast />
       <CookieConsent />
 
-      <main className={`${location.pathname.startsWith("/chat") ? "pt-0 md:pt-14" : location.pathname === "/" || location.pathname.startsWith("/currents") ? "pt-0" : "pt-14"} ${location.pathname === "/" || location.pathname.startsWith("/currents") ? "h-dvh overflow-hidden" : ""} ${location.pathname === "/" || location.pathname.startsWith("/waves/") || location.pathname.startsWith("/chat") || location.pathname === "/currents/new" ? "" : "pb-16"} md:pb-0`}>
+      <main className={`${location.pathname.startsWith("/chat") ? "pt-0 md:pt-14" : location.pathname === "/" || location.pathname.startsWith("/currents") ? "pt-0" : "pt-14"} ${location.pathname === "/" || location.pathname.startsWith("/currents") ? "h-dvh overflow-hidden" : ""} ${location.pathname.startsWith("/currents") ? "bg-black" : ""} ${location.pathname === "/" || location.pathname.startsWith("/waves/") || location.pathname === "/chat" || location.pathname === "/currents/new" ? "" : "pb-20"} md:pb-0`}>
         <Outlet />
       </main>
 
       {location.pathname !== "/" && !location.pathname.startsWith("/waves/") && !location.pathname.match(/^\/chat\/[^/]+$/) && location.pathname !== "/currents/new" && (
-      <nav className="fixed bottom-0 z-50 w-full bg-white/90 dark:bg-zinc-950/90 backdrop-blur border-t border-gray-200 dark:border-gray-700 md:hidden">
-        <div className="flex items-center justify-around h-16">
-          {bottomLinks.map((link) => {
-            const isProfile = link.label === "Profile";
-            const count = badgeFor(link.label);
-            return (
-              <Link
-                key={link.to}
-                to={link.to}
-                className={`flex flex-col items-center gap-0.5 py-1 text-xs transition ${
-                  isActive(link.to)
-                    ? "text-tide-600 bg-tide-50 dark:bg-tide-900/20 rounded-xl px-3"
-                    : "text-gray-500 dark:text-gray-400 hover:text-tide-600 px-3"
-                }`}
-              >
-                {isProfile && user ? (
-                  <img
-                    src={user.avatar_url || `https://ui-avatars.com/api/?name=${user.username}&background=0d9488&color=fff&bold=true`}
-                    alt=""
-                    className="w-6 h-6 rounded-full object-cover ring-2 ring-white dark:ring-gray-800"
-                  />
-                ) : (
-                  <div className="relative">
-                    <link.icon size={20} />
-                    {count > 0 && (
-                      <span className="absolute -top-1.5 -right-1.5 bg-coral-500 text-white text-[10px] font-bold min-w-[14px] h-3.5 flex items-center justify-center rounded-full px-0.5">
-                        {count > 99 ? "99+" : count}
-                      </span>
-                    )}
-                  </div>
-                )}
-                {link.label}
-              </Link>
-            );
-          })}
+      <nav
+        aria-label="Mobile navigation"
+        className="fixed inset-x-0 bottom-3 z-50 flex justify-center px-2 pointer-events-none md:hidden"
+        style={{ bottom: "max(0.75rem, env(safe-area-inset-bottom))" }}
+      >
+        <div className="pointer-events-auto max-w-full flex justify-center">
+          <PillNav
+            logo={null}
+            items={bottomItems}
+            activeHref={activeBottomHref}
+            itemStyle="pill"
+            hoverEffect="glide"
+            indicator="pill"
+            theme={theme}
+            surface="glass"
+            size="sm"
+            layout="joined"
+            collapse="never"
+            iconOnly
+            highlightColor="#0d9488"
+            className="pill-nav--mobile-dock"
+            onItemClick={(item) => {
+              if (item.label === 'Log in') navigate('/login');
+            }}
+          />
         </div>
       </nav>
       )}
