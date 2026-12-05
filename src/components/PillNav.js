@@ -781,6 +781,11 @@ const PillNav = ({
                     <>
                       {fill && <span className={FILL} aria-hidden="true" />}
                       <span className={FACE}>{face(item)}</span>
+                      {item.badge && (
+                        <span className="pill-nav__badge" aria-hidden="true">
+                          {item.badge > 99 ? "99+" : item.badge}
+                        </span>
+                      )}
                       {fill && (
                         <span className={FACE_ALT} aria-hidden="true">
                           {face(item)}

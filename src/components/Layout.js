@@ -85,7 +85,7 @@ export default function Layout() {
     ? [
         { label: 'Feed', href: '/feed', icon: <FiGrid size={20} /> },
         { label: 'Currents', href: '/currents', icon: <FiPlayCircle size={20} /> },
-        { label: 'Chat', href: '/chat', icon: <FiMessageCircle size={20} /> },
+        { label: 'Chat', href: '/chat', icon: <FiMessageCircle size={20} />, badge: chatUnreadCount },
         { label: 'Alerts', href: '/notifications', icon: <FiBell size={20} /> },
         {
           label: 'Profile',
