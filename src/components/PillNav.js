@@ -756,45 +756,51 @@ const PillNav = ({
         <div ref={barRef} className={[BAR, joined ? '' : SURFACE].filter(Boolean).join(' ')}>
           <div ref={trackRef} className={TRACK} onPointerLeave={() => engineRef.current?.leave()}>
             <ul className={LIST}>
-              {items.map((item, index) => (
-                <li
-                  key={`${item.label}-${index}`}
-                  ref={element => {
-                    slotRefs.current[index] = element;
-                  }}
-                  className={SLOT}
-                  data-on={fill && indicator === 'pill' && index === activeIndex ? '' : undefined}
-                  onPointerEnter={event => engineRef.current?.enter(index, event)}
-                  onPointerDown={event => engineRef.current?.press(event)}
-                  onFocus={event => engineRef.current?.focus(index, event)}
-                  onBlur={() => engineRef.current?.blur()}
-                >
-                  {link(
-                    item,
-                    {
-                      className: ITEM,
-                      'aria-current': index === activeIndex ? 'page' : undefined,
-                      'aria-label': item.ariaLabel || (iconOnly ? item.label : undefined),
-                      title: item.title || (iconOnly ? item.label : undefined),
-                      onClick: event => choose(item, index, event)
-                    },
-                    <>
-                      {fill && <span className={FILL} aria-hidden="true" />}
-                      <span className={FACE}>{face(item)}</span>
-                      {item.badge && (
-                        <span className="pill-nav__badge" aria-hidden="true">
-                          {item.badge > 99 ? "99+" : item.badge}
-                        </span>
-                      )}
-                      {fill && (
-                        <span className={FACE_ALT} aria-hidden="true">
-                          {face(item)}
-                        </span>
-                      )}
-                    </>
-                  )}
-                </li>
-              ))}
+              {items.map((item, index) => {
+                const badgeCount = Number(item.badge) || 0;
+                const itemLabel =
+                  item.ariaLabel ||
+                  (badgeCount > 0 ? `${item.label} (${badgeCount} unread)` : iconOnly ? item.label : undefined);
+                return (
+                  <li
+                    key={`${item.label}-${index}`}
+                    ref={element => {
+                      slotRefs.current[index] = element;
+                    }}
+                    className={SLOT}
+                    data-on={fill && indicator === 'pill' && index === activeIndex ? '' : undefined}
+                    onPointerEnter={event => engineRef.current?.enter(index, event)}
+                    onPointerDown={event => engineRef.current?.press(event)}
+                    onFocus={event => engineRef.current?.focus(index, event)}
+                    onBlur={() => engineRef.current?.blur()}
+                  >
+                    {link(
+                      item,
+                      {
+                        className: ITEM,
+                        'aria-current': index === activeIndex ? 'page' : undefined,
+                        'aria-label': itemLabel,
+                        title: item.title || (iconOnly ? item.label : undefined),
+                        onClick: event => choose(item, index, event)
+                      },
+                      <>
+                        {fill && <span className={FILL} aria-hidden="true" />}
+                        <span className={FACE}>{face(item)}</span>
+                        {fill && (
+                          <span className={FACE_ALT} aria-hidden="true">
+                            {face(item)}
+                          </span>
+                        )}
+                      </>
+                    )}
+                    {badgeCount > 0 && (
+                      <span className="pill-nav__badge" aria-hidden="true">
+                        {badgeCount > 99 ? '99+' : badgeCount}
+                      </span>
+                    )}
+                  </li>
+                );
+              })}
             </ul>
             {glide && <span ref={glideRef} className={GLIDE} aria-hidden="true" />}
             {glide && (

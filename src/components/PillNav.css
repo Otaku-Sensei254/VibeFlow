@@ -132,6 +132,7 @@
 }
 
 .pill-nav__slot {
+  position: relative;
   display: flex;
 }
 
@@ -162,31 +163,26 @@
 
 .pill-nav__badge {
   position: absolute;
-  top: -2px;
-  right: -2px;
-  z-index: 10;
-  min-width: 16px;
-  height: 16px;
-  padding: 0 4px;
-  border-radius: 8px;
-  background: #ef4444;
+  top: -5px;
+  right: 0;
+  z-index: 6;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #fb7185 0%, #f43f5e 100%);
   color: #ffffff;
   font-size: 10px;
   font-weight: 700;
   line-height: 1;
-  display: flex;
+  font-variant-numeric: tabular-nums;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 0 0 2px var(--pn-surface, rgba(240, 240, 243, 0.8));
-}
-
-.pill-nav[data-layout='joined'] .pill-nav__badge {
-  box-shadow: 0 0 0 2px var(--pn-surface);
-}
-
-.pill-nav__item[aria-current] .pill-nav__badge {
-  background: var(--pn-pill-ink, #ef4444);
-  color: var(--pn-pill, #ffffff);
+  pointer-events: none;
+  box-shadow:
+    0 0 0 2px var(--pn-solid, #26232e),
+    0 3px 8px -2px rgba(244, 63, 94, 0.55);
 }
 
 .pill-nav__slot[data-lit] .pill-nav__item,
@@ -502,12 +498,7 @@
 
 .pill-nav--mobile-dock .pill-nav__bar {
   max-width: 100%;
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-
-.pill-nav--mobile-dock .pill-nav__bar::-webkit-scrollbar {
-  display: none;
+  overflow: visible;
 }
 
 .pill-nav--mobile-dock .pill-nav__track {

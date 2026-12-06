@@ -112,8 +112,13 @@ export default function Layout() {
         (item.href !== "/feed" && location.pathname.startsWith(`${item.href}/`))
     )?.href || location.pathname;
 
+  const isFixedViewport =
+    location.pathname === "/" ||
+    location.pathname.startsWith("/currents") ||
+    location.pathname.startsWith("/chat");
+
   return (
-    <div className="min-h-screen bg-white dark:bg-zinc-950 text-gray-900 dark:text-gray-100">
+    <div className={`${isFixedViewport ? "h-dvh overflow-hidden" : "min-h-screen"} bg-white dark:bg-zinc-950 text-gray-900 dark:text-gray-100`}>
 {location.pathname !== "/" && !location.pathname.startsWith("/currents") && (
   <nav className={`fixed top-0 z-50 w-full bg-white/90 dark:bg-zinc-950/90 backdrop-blur border-b border-gray-200 dark:border-gray-700 ${location.pathname.startsWith("/chat") ? "hidden md:block" : ""}`}>
         <div className="max-w-7xl mx-auto px-4 h-14 flex items-center justify-between">
@@ -446,7 +451,7 @@ export default function Layout() {
       <NotificationToast />
       <CookieConsent />
 
-      <main className={`${location.pathname.startsWith("/chat") ? "pt-0 md:pt-14" : location.pathname === "/" || location.pathname.startsWith("/currents") ? "pt-0" : "pt-14"} ${location.pathname === "/" || location.pathname.startsWith("/currents") ? "h-dvh overflow-hidden" : ""} ${location.pathname.startsWith("/currents") ? "bg-black" : ""} ${location.pathname === "/" || location.pathname.startsWith("/waves/") || location.pathname === "/chat" || location.pathname === "/currents/new" ? "" : "pb-20"} md:pb-0`}>
+      <main className={`${location.pathname.startsWith("/chat") ? "pt-0 md:pt-14 h-full overflow-hidden" : location.pathname === "/" || location.pathname.startsWith("/currents") ? "pt-0 h-full overflow-hidden" : "pt-14"} ${location.pathname.startsWith("/currents") ? "bg-black" : ""} ${location.pathname === "/" || location.pathname.startsWith("/waves/") || location.pathname.startsWith("/chat") || location.pathname === "/currents/new" ? "" : "pb-20"} md:pb-0`}>
         <Outlet />
       </main>
 

@@ -224,6 +224,69 @@ export default function Feed() {
     onChannel("relay:feed", "post_deleted", (p) => {
       setPosts((prev) => prev.filter((x) => x.uuid !== p.uuid));
     });
+    onChannel("relay:feed", "post_liked", (p) => {
+      setPosts((prev) =>
+        prev.map((post) =>
+          String(post.id) === String(p.post_id)
+            ? { ...post, likes_count: (post.likes_count || 0) + 1, is_liked: true }
+            : post
+        )
+      );
+    });
+    onChannel("relay:feed", "post_unliked", (p) => {
+      setPosts((prev) =>
+        prev.map((post) =>
+          String(post.id) === String(p.post_id)
+            ? { ...post, likes_count: Math.max(0, (post.likes_count || 0) - 1), is_liked: false }
+            : post
+        )
+      );
+    });
+    onChannel("relay:feed", "new_comment", (p) => {
+      setPosts((prev) =>
+        prev.map((post) =>
+          String(post.id) === String(p.post_id)
+            ? { ...post, comments_count: (post.comments_count || 0) + 1 }
+            : post
+        )
+      );
+    });
+    onChannel("relay:feed", "repost_added", (p) => {
+      setPosts((prev) =>
+        prev.map((post) =>
+          String(post.id) === String(p.post_id)
+            ? { ...post, reposts_count: (post.reposts_count || 0) + 1, is_reposted: true }
+            : post
+        )
+      );
+    });
+    onChannel("relay:feed", "unreposted", (p) => {
+      setPosts((prev) =>
+        prev.map((post) =>
+          String(post.id) === String(p.post_id)
+            ? { ...post, reposts_count: Math.max(0, (post.reposts_count || 0) - 1), is_reposted: false }
+            : post
+        )
+      );
+    });
+    onChannel("relay:feed", "post_saved", (p) => {
+      setPosts((prev) =>
+        prev.map((post) =>
+          String(post.id) === String(p.post_id)
+            ? { ...post, saves_count: (post.saves_count || 0) + 1, is_saved: true }
+            : post
+        )
+      );
+    });
+    onChannel("relay:feed", "post_unsaved", (p) => {
+      setPosts((prev) =>
+        prev.map((post) =>
+          String(post.id) === String(p.post_id)
+            ? { ...post, saves_count: Math.max(0, (post.saves_count || 0) - 1), is_saved: false }
+            : post
+        )
+      );
+    });
   }, []);
 
   useEffect(() => {

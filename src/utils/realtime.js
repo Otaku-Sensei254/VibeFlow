@@ -57,13 +57,7 @@ function notifyStatus(label = "") {
   statusChangeCallback(state);
 }
 
-export function connectSocket(csrfToken, onReady) {
-  if (!csrfToken) {
-    isSocketReady = false;
-    notifyStatus("missing csrf token");
-    return;
-  }
-
+export function connectSocket(onReady) {
   // Get the auth token for Phoenix socket authentication
   const authToken = localStorage.getItem("token");
 
@@ -80,11 +74,11 @@ export function connectSocket(csrfToken, onReady) {
     return;
   }
 
-  // Phoenix socket authentication - use bearer token in params
+  // Phoenix socket authentication - use bearer token in params.
+  // CSRF is not required for token-authenticated WebSocket connections.
   socket = new Socket(SOCKET_URL, {
     params: { 
-      _csrf_token: csrfToken,
-      auth_token: authToken  // Send bearer token for cross-origin WebSocket auth
+      token: authToken  // Send bearer token for cross-origin WebSocket auth (matches UserSocket.connect/2)
     },
     heartbeatIntervalMs: 15000,
   });
@@ -143,6 +137,11 @@ export function leaveChannel(topic) {
   if (!channels[topic]) return;
   try { channels[topic].leave(); } catch {}
   delete channels[topic];
+}
+
+export function pushToChannel(topic, event, payload) {
+  if (!channels[topic]) return Promise.resolve();
+  return channels[topic].push(event, payload);
 }
 
 export function onChannel(topic, event, handler) {

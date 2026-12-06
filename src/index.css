@@ -39,6 +39,21 @@
   animation: slide-in-right 0.3s ease-out;
 }
 
+@keyframes typing-bounce {
+  0%, 60%, 100% {
+    transform: translateY(0);
+    opacity: 0.45;
+  }
+  30% {
+    transform: translateY(-4px);
+    opacity: 1;
+  }
+}
+
+.animate-typing-dot {
+  animation: typing-bounce 1.2s ease-in-out infinite;
+}
+
 body {
   font-family: "Geist", sans-serif;
   -webkit-font-smoothing: antialiased;

@@ -82,7 +82,7 @@ export function AuthProvider({ children }) {
     setStatusChangeCallback(setConnectionStatus);
     setConnectionStatus("connecting");
 
-    connectSocket(getSocketCsrfToken(), () => {
+    connectSocket(() => {
       joinChannel("relay:user", {
         new_notification: () => {
           setNotificationCount((c) => c + 1);
