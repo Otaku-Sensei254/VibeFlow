@@ -1,5 +1,5 @@
 import { createContext, useContext, useState, useEffect, useCallback, useRef } from "react";
-import api, { getSocketCsrfToken } from "../utils/api";
+import api from "../utils/api";
 import { connectSocket, disconnectSocket, joinChannel, setStatusChangeCallback } from "../utils/realtime";
 import { showToast } from "../utils/toast";
 
