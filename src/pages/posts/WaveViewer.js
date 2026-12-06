@@ -58,14 +58,7 @@ export default function WaveViewer() {
   const [shareResults, setShareResults] = useState([]);
   const [sharing, setSharing] = useState(false);
 
-  const globalIndex = (() => {
-    if (!chainEnabled) return index;
-    let offset = 0;
-    for (let i = 0; i < groupIndex && i < waveGroups.length; i++) {
-      offset += waveGroups[i].waves.length;
-    }
-    return offset + index;
-  })();
+  const globalIndex = index;
 
   useEffect(() => {
     let cancelled = false;
@@ -263,7 +256,7 @@ export default function WaveViewer() {
     );
   }
 
-  const allWaves = chainEnabled ? waveGroups.flatMap((g) => g.waves) : waves;
+  const allWaves = waves;
 
   return (
     <div
