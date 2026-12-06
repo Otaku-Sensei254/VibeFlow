@@ -1725,7 +1725,7 @@ export default function Chat() {
                       isUnread
                         ? "bg-gradient-to-r from-tide-50 via-flow-50/70 to-white dark:bg-gradient-to-r dark:from-tide-900/45 dark:via-flow-900/25 dark:to-zinc-900/90 border-tide-300 dark:border-tide-500/50 shadow-sm shadow-tide-500/10 dark:shadow-[0_0_20px_rgba(13,148,136,0.18)] hover:border-tide-400 dark:hover:border-tide-400/70"
                         : isSelected
-                          ? "bg-tide-50/80 dark:bg-tide-950/35 border-tide-500/60 dark:border-tide-500/50 shadow-sm"
+                          ? "bg-gradient-to-r from-tide-100/90 to-tide-50/70 border-tide-500 shadow-sm shadow-tide-200/50 border-l-4 border-l-tide-600 dark:bg-gradient-to-r dark:from-tide-900/30 dark:to-zinc-900/20 dark:border-tide-400/50 dark:border-l-tide-400 dark:shadow-[0_0_20px_rgba(13,148,136,0.25)]"
                           : "bg-white dark:bg-zinc-900/60 border-gray-200/90 dark:border-zinc-800/90 hover:bg-gray-50 dark:hover:bg-zinc-900 hover:border-gray-300 dark:hover:border-zinc-700"
                     }`}
                   >
