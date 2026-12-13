@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef, useCallback } from "react";
-import { Link, useNavigate } from "react-router-dom";
-import { FiHeart, FiMessageCircle, FiShare2, FiCamera } from "react-icons/fi";
+import { Link, useNavigate, useParams } from "react-router-dom";
+import { FiHeart, FiMessageCircle, FiShare2, FiCamera, FiArrowLeft } from "react-icons/fi";
 import CurrentCommentSheet from "../../components/comments/CurrentCommentSheet";
 import { useAuth } from "../../context/AuthContext";
 import api from "../../utils/api";
@@ -27,6 +27,7 @@ function formatTime(dateStr) {
 
 export default function CurrentsFeed() {
   const { user } = useAuth();
+  const { uuid } = useParams();
   const navigate = useNavigate();
   const [tab, setTab] = useState("all");
   const [posts, setPosts] = useState([]);
@@ -48,15 +49,36 @@ export default function CurrentsFeed() {
 
   const fetchCurrents = useCallback(async (pageNum, append = false) => {
     try {
-      const res = await api.get("/currents", {
-        params: { tab, page: pageNum, per_page: 10 },
-      });
-      const newPosts = res.data.data?.posts || [];
-      setPosts((prev) => append ? [...prev, ...newPosts] : newPosts);
-      setHasMore(newPosts.length === 10);
+      if (pageNum === 1 && !append && uuid) {
+        const [targetRes, feedRes] = await Promise.all([
+          api.get(`/currents/${uuid}`).catch(() => null),
+          api.get("/currents", { params: { tab, page: 1, per_page: 10 } }).catch(() => null),
+        ]);
+        const targetPost = targetRes?.data?.data?.post;
+        const feedPosts = feedRes?.data?.data?.posts || [];
+        const merged = targetPost
+          ? [targetPost, ...feedPosts.filter((p) => p.uuid !== targetPost.uuid)]
+          : feedPosts;
+        setPosts(merged);
+        setHasMore(feedPosts.length === 10);
+        if (containerRef.current) {
+          containerRef.current.scrollTop = 0;
+        }
+      } else {
+        const res = await api.get("/currents", {
+          params: { tab, page: pageNum, per_page: 10 },
+        });
+        const newPosts = res.data.data?.posts || [];
+        setPosts((prev) => {
+          if (!append) return newPosts;
+          const seen = new Set(prev.map((p) => p.uuid));
+          return [...prev, ...newPosts.filter((p) => !seen.has(p.uuid))];
+        });
+        setHasMore(newPosts.length === 10);
+      }
     } catch { }
     setLoading(false);
-  }, [tab]);
+  }, [tab, uuid]);
 
   useEffect(() => {
     setLoading(true);
@@ -117,7 +139,7 @@ export default function CurrentsFeed() {
 
   const handleShare = (post) => {
     if (navigator.share) {
-      navigator.share({ url: `${window.location.origin}/posts/${post.uuid}` }).catch(() => { });
+      navigator.share({ url: `${window.location.origin}/currents/${post.uuid}` }).catch(() => { });
     }
   };
 
@@ -134,14 +156,34 @@ export default function CurrentsFeed() {
     <div className="relative h-full bg-black overflow-hidden">
       {/* Top tabs — slightly away from top */}
       <div className="absolute top-6 left-0 right-0 z-20 px-4">
+        {uuid && (
+          <button
+            type="button"
+            onClick={() => navigate(-1)}
+            aria-label="Go back"
+            className="absolute left-4 top-0 w-9 h-9 rounded-full bg-black/50 hover:bg-black/70 backdrop-blur-md border border-white/15 text-white flex items-center justify-center transition-colors"
+          >
+            <FiArrowLeft size={18} />
+          </button>
+        )}
         <div className="flex items-center justify-center">
           <div className="inline-flex items-center gap-1 bg-white/10 backdrop-blur-md rounded-full p-0.5">
-            <button onClick={() => setTab("following")}
-              className={`px-5 py-1.5 rounded-full text-xs font-semibold transition-all ${tab === "following" ? 'bg-white text-gray-900' : 'text-white/60 hover:text-white/90'}`}>
+            <button
+              onClick={() => {
+                setTab("following");
+                if (uuid) navigate("/currents", { replace: true });
+              }}
+              className={`px-5 py-1.5 rounded-full text-xs font-semibold transition-all ${tab === "following" ? 'bg-white text-gray-900' : 'text-white/60 hover:text-white/90'}`}
+            >
               Following
             </button>
-            <button onClick={() => setTab("all")}
-              className={`px-5 py-1.5 rounded-full text-xs font-semibold transition-all ${tab === "all" ? 'bg-white text-gray-900' : 'text-white/60 hover:text-white/90'}`}>
+            <button
+              onClick={() => {
+                setTab("all");
+                if (uuid) navigate("/currents", { replace: true });
+              }}
+              className={`px-5 py-1.5 rounded-full text-xs font-semibold transition-all ${tab === "all" ? 'bg-white text-gray-900' : 'text-white/60 hover:text-white/90'}`}
+            >
               Currents
             </button>
           </div>

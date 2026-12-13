@@ -282,7 +282,7 @@ export default function PostCard({ post, onLike: externalOnLike }) {
               <MediaCarousel files={post.media_files} />
             </div>
           )}
-          <Link to={`/posts/${post.uuid}`} className="block">
+          <Link to={post.content_type === "current" ? `/currents/${post.uuid}` : `/posts/${post.uuid}`} className="block">
             <h3 className="font-bold text-lg sm:text-xl mb-1.5 leading-snug text-gray-900 dark:text-gray-100">
               {post.title}
             </h3>
@@ -338,7 +338,7 @@ export default function PostCard({ post, onLike: externalOnLike }) {
               </button>
 
               <Link
-                to={`/posts/${post.uuid}`}
+                to={post.content_type === "current" ? `/currents/${post.uuid}` : `/posts/${post.uuid}`}
                 className="flex items-center gap-1.5 text-sm font-medium text-gray-500 dark:text-gray-400 hover:text-tide-500 hover:bg-tide-50 dark:hover:bg-tide-900/10 px-3 py-1.5 rounded-full transition-all duration-200"
               >
                 <FiMessageCircle size={16} />

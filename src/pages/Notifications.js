@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
+import { useFollow } from "../context/FollowContext";
 import api from "../utils/api";
 import { joinChannel, onChannel } from "../utils/realtime";
 import { FiHeart, FiMessageCircle, FiRepeat, FiUserPlus, FiAtSign, FiFileText, FiUserCheck } from "react-icons/fi";
@@ -33,6 +34,7 @@ function formatTime(dateStr) {
 
 export default function Notifications() {
   const { user: currentUser, fetchCounts } = useAuth();
+  const { followedUsers, setFollowing } = useFollow();
   const navigate = useNavigate();
   const [notifications, setNotifications] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -84,11 +86,12 @@ export default function Notifications() {
     if (link) navigate(link);
   };
 
-  const handleFollowBack = async (e, actorUsername, notifId) => {
+  const handleFollowBack = async (e, actorUsername, actorId, notifId) => {
     e.stopPropagation();
     setFollowLoading((prev) => ({ ...prev, [notifId]: true }));
     try {
       await api.post(`/users/${actorUsername}/follow`);
+      if (actorId != null) setFollowing(actorId, true);
     } catch {}
     setFollowLoading((prev) => ({ ...prev, [notifId]: false }));
   };
@@ -188,8 +191,14 @@ export default function Notifications() {
                     {formatTime(n.inserted_at)}
                   </p>
                   {n.type === "follow" && currentUser?.username !== n.actor?.username && (
+                    n.actor?.id != null && followedUsers[n.actor.id] ? (
+                      <span className="text-xs font-semibold flex items-center gap-1 px-2.5 py-1 rounded-full bg-gray-100 dark:bg-gray-800 text-gray-500 dark:text-gray-400">
+                        <FiUserCheck size={11} />
+                        Following
+                      </span>
+                    ) : (
                     <button
-                      onClick={(e) => handleFollowBack(e, n.actor?.username, n.id)}
+                      onClick={(e) => handleFollowBack(e, n.actor?.username, n.actor?.id, n.id)}
                       disabled={followLoading[n.id]}
                       className={`text-xs font-semibold flex items-center gap-1 px-2.5 py-1 rounded-full transition-colors disabled:opacity-50 ${
                         followLoading[n.id]
@@ -204,6 +213,7 @@ export default function Notifications() {
                       )}
                       {followLoading[n.id] ? "Following" : "Follow back"}
                     </button>
+                    )
                   )}
                 </div>
               </div>

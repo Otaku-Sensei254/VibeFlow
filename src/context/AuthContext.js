@@ -161,7 +161,9 @@ export function AuthProvider({ children }) {
       }
     };
     initAuth();
-    return () => disconnectSocket();
+    // No disconnectSocket cleanup here: this provider lives at the app root,
+    // and tearing the socket down on (StrictMode) remount races with
+    // setupRealtime and can leave relay:user unjoined. Logout disconnects.
   }, [setupRealtime]);
 
   const login = async (email, password) => {

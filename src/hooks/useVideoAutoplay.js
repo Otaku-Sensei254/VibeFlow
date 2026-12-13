@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 
-export default function useVideoAutoplay(videoEl, { threshold = 0.6 } = {}) {
+export default function useVideoAutoplay(videoEl, { threshold = 0.6, enabled = true } = {}) {
   const [isVisible, setIsVisible] = useState(false);
   const observerRef = useRef(null);
 
   useEffect(() => {
+    if (!enabled) return undefined;
     const el = typeof videoEl === "function" ? null : videoEl?.current || videoEl;
-    if (!el) return;
+    if (!el) return undefined;
 
     observerRef.current = new IntersectionObserver(
       ([entry]) => {
@@ -22,7 +23,7 @@ export default function useVideoAutoplay(videoEl, { threshold = 0.6 } = {}) {
 
     observerRef.current.observe(el);
     return () => observerRef.current?.disconnect();
-  }, [videoEl, threshold]);
+  }, [videoEl, threshold, enabled]);
 
   return isVisible;
 }

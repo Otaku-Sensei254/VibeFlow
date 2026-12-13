@@ -6,7 +6,7 @@ import { useTheme } from "../../context/ThemeContext";
 import { USERNAME_STYLES, DARK_USERNAME_STYLES } from "../../constants/usernameStyles";
 import api from "../../utils/api";
 import { driftApi } from "../../utils/api";
-import { joinChannel, leaveChannel, onChannel, pushToChannel } from "../../utils/realtime";
+import { connectSocket, joinChannel, leaveChannel, onChannel, pushToChannel } from "../../utils/realtime";
 import { showToast } from "../../utils/toast";
 import CustomVideoPlayer from "../../components/CustomVideoPlayer";
 import { StartChatModal, DirectChatModal, GroupChatModal, BottleModal } from "./NewChatModals";
@@ -798,6 +798,7 @@ export default function Chat() {
     }
 
     const topic = `conversation:${conv.uuid}`;
+    connectSocket();
     joinChannel(topic, {});
     prevTopicRef.current = topic;
 

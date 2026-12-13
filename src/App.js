@@ -14,6 +14,7 @@ import ResetPassword from "./pages/auth/ResetPassword";
 import ConfirmEmail from "./pages/auth/ConfirmEmail";
 import NeonCallback from "./pages/auth/NeonCallback";
 import Feed from "./pages/feed/Feed";
+import Search from "./pages/search/Search";
 import PostDetail from "./pages/posts/PostDetail";
 import CreatePost from "./pages/posts/CreatePost";
 import UserProfile from "./pages/profile/UserProfile";
@@ -75,6 +76,7 @@ export default function App() {
             <Route path="/confirm-email/:token" element={<ConfirmEmail />} />
             <Route path="/users/confirm/:token" element={<ConfirmEmail />} />
             <Route path="/feed" element={<Feed />} />
+            <Route path="/search" element={<Search />} />
             <Route path="/posts/:uuid" element={<PostDetail />} />
             <Route
               path="/posts/new"
@@ -110,6 +112,7 @@ export default function App() {
               }
             />
             <Route path="/currents" element={<CurrentsFeed />} />
+            <Route path="/currents/:uuid" element={<CurrentsFeed />} />
             <Route path="/bottles" element={<Bottles />} />
             <Route path="/wave-store" element={<WaveStore />} />
             <Route

@@ -19,9 +19,15 @@ const getSocketUrl = () => {
 const SOCKET_URL = getSocketUrl();
 
 let socket = null;
-const channels = {};
-let statusChangeCallback = null;
+let socketToken = null;
+const channels = {}; // topic -> phoenix channel
+const joinedTopics = new Set();
+// topic -> { event: { handlers: Set<fn> } } — one phoenix binding per topic+event
+const handlerRegistry = {};
+// Topics/handlers registered before the socket exists; flushed on connect.
+const pendingJoins = new Set();
 let isSocketReady = false;
+let statusChangeCallback = null;
 
 const PHOENIX_STATE_MAP = {
   open: "connected",
@@ -57,27 +63,65 @@ function notifyStatus(label = "") {
   statusChangeCallback(state);
 }
 
+function ensureBinding(topic, event) {
+  const channel = channels[topic];
+  if (!channel) return;
+  handlerRegistry[topic] = handlerRegistry[topic] || {};
+  const entry = handlerRegistry[topic][event];
+  if (!entry || entry.bound) return;
+  entry.bound = true;
+  entry.ref = channel.on(event, (payload) => {
+    const transformed = transformRelativeUrls(payload);
+    entry.handlers.forEach((handler) => {
+      try { handler(transformed); } catch (e) { console.error("realtime handler error", topic, event, e); }
+    });
+  });
+}
+
+function setHandler(topic, event, handler, replace) {
+  handlerRegistry[topic] = handlerRegistry[topic] || {};
+  if (!handlerRegistry[topic][event]) {
+    handlerRegistry[topic][event] = { handlers: new Set() };
+  }
+  const entry = handlerRegistry[topic][event];
+  if (replace) entry.handlers.clear();
+  entry.handlers.add(handler);
+  if (channels[topic]) ensureBinding(topic, event);
+}
+
+function flushPendingJoins() {
+  if (!socket) return;
+  const topics = [...pendingJoins];
+  pendingJoins.clear();
+  topics.forEach((topic) => joinChannel(topic, {}));
+}
+
 export function connectSocket(onReady) {
   // Get the auth token for Phoenix socket authentication
   const authToken = localStorage.getItem("token");
 
+  // Never reuse a socket authenticated with a different (stale) token:
+  // its channels would be subscribed to the previous user's topics.
+  if (socket && socketToken !== authToken) {
+    disconnectSocket();
+  }
+
   if (socket) {
-    if (isSocketReady && onReady) {
-      onReady();
+    if (isSocketReady) {
+      flushPendingJoins();
+      if (onReady) onReady();
     } else if (onReady) {
-      const prev = socket._onOpen;
       socket.onOpen(() => {
-        if (prev) prev();
+        flushPendingJoins();
         onReady();
       });
     }
     return;
   }
 
-  // Phoenix socket authentication - use bearer token in params.
-  // CSRF is not required for token-authenticated WebSocket connections.
+  socketToken = authToken;
   socket = new Socket(SOCKET_URL, {
-    params: { 
+    params: {
       token: authToken  // Send bearer token for cross-origin WebSocket auth (matches UserSocket.connect/2)
     },
     heartbeatIntervalMs: 15000,
@@ -85,14 +129,16 @@ export function connectSocket(onReady) {
 
   socket.onOpen(() => {
     isSocketReady = true;
+    flushPendingJoins();
     if (onReady) onReady();
     notifyStatus("open");
   });
   socket.onClose(() => {
     isSocketReady = false;
+    joinedTopics.clear();
     notifyStatus("close");
   });
-  socket.onError((err) => {
+  socket.onError(() => {
     isSocketReady = false;
     notifyStatus("error");
   });
@@ -106,7 +152,11 @@ export function disconnectSocket() {
     try { channels[t].leave(); } catch {}
     delete channels[t];
   });
+  joinedTopics.clear();
+  pendingJoins.clear();
+  Object.keys(handlerRegistry).forEach((t) => { delete handlerRegistry[t]; });
   isSocketReady = false;
+  socketToken = null;
   if (socket) {
     try { socket.disconnect(); } catch {}
     socket = null;
@@ -116,24 +166,46 @@ export function disconnectSocket() {
 
 export function joinChannel(topic, callbacks = {}) {
   if (!socket) {
+    // Socket not created yet (e.g. auth still resolving): queue the join
+    // instead of silently dropping it, and flush on connect.
+    pendingJoins.add(topic);
+    Object.entries(callbacks).forEach(([event, handler]) => setHandler(topic, event, handler, true));
     return;
   }
 
-  if (channels[topic]) {
-    return;
+  if (!channels[topic]) {
+    channels[topic] = socket.channel(topic);
+  }
+  const channel = channels[topic];
+
+  Object.entries(callbacks).forEach(([event, handler]) => setHandler(topic, event, handler, true));
+  // Flush any onChannel handlers registered before this join
+  if (handlerRegistry[topic]) {
+    Object.keys(handlerRegistry[topic]).forEach((event) => ensureBinding(topic, event));
   }
 
-  const channel = socket.channel(topic);
-  Object.entries(callbacks).forEach(([event, handler]) => {
-    channel.on(event, (payload) => handler(transformRelativeUrls(payload)));
-  });
-  channel.join()
-    .receive("ok", () => {})
-    .receive("error", (resp) => {});
-  channels[topic] = channel;
+  if (!joinedTopics.has(topic)) {
+    joinedTopics.add(topic);
+    channel.join()
+      .receive("ok", () => {})
+      .receive("error", (resp) => {
+        joinedTopics.delete(topic);
+        console.error("channel join error", topic, resp);
+      });
+  }
 }
 
 export function leaveChannel(topic) {
+  pendingJoins.delete(topic);
+  if (channels[topic] && handlerRegistry[topic]) {
+    Object.entries(handlerRegistry[topic]).forEach(([event, entry]) => {
+      if (entry.ref) {
+        try { channels[topic].off(event, entry.ref); } catch {}
+      }
+    });
+  }
+  delete handlerRegistry[topic];
+  joinedTopics.delete(topic);
   if (!channels[topic]) return;
   try { channels[topic].leave(); } catch {}
   delete channels[topic];
@@ -145,14 +217,24 @@ export function pushToChannel(topic, event, payload) {
 }
 
 export function onChannel(topic, event, handler) {
+  setHandler(topic, event, handler, false);
   if (channels[topic]) {
-    channels[topic].on(event, (payload) => handler(transformRelativeUrls(payload)));
+    ensureBinding(topic, event);
+  } else if (socket) {
+    joinChannel(topic, {});
+  } else {
+    // No socket yet: queue so the handler is bound once connected/joined
+    pendingJoins.add(topic);
   }
 }
 
 export function offChannel(topic, event) {
-  if (channels[topic]) {
-    channels[topic].off(event);
+  if (handlerRegistry[topic]) {
+    if (event) {
+      delete handlerRegistry[topic][event];
+    } else {
+      delete handlerRegistry[topic];
+    }
   }
 }
 

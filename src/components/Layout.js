@@ -6,7 +6,7 @@ import NotificationToast from "../components/NotificationToast";
 import CookieConsent from "../components/CookieConsent";
 import PillNav from "./PillNav";
 import {
-  FiMenu, FiX, FiGrid, FiMessageCircle,
+  FiMenu, FiX, FiGrid, FiMessageCircle, FiSearch,
   FiBell, FiUser, FiLogOut, FiLogIn,
   FiChevronDown, FiPlus, FiPlayCircle, FiEdit, FiMusic,
   FiSun, FiMoon, FiGift
@@ -72,12 +72,14 @@ export default function Layout() {
     ? [
         { to: "/feed", label: "Feed", icon: FiGrid },
         { to: "/currents", label: "Currents", icon: FiPlayCircle },
+        { to: "/search", label: "Search", icon: FiSearch },
         { to: "/chat", label: "Chat", icon: FiMessageCircle },
         { to: "/notifications", label: "Alerts", icon: FiBell },
       ]
     : [
         { to: "/feed", label: "Feed", icon: FiGrid },
         { to: "/currents", label: "Currents", icon: FiPlayCircle },
+        { to: "/search", label: "Search", icon: FiSearch },
         { to: "/login", label: "Log in", icon: FiLogIn },
       ];
 
@@ -85,8 +87,8 @@ export default function Layout() {
     ? [
         { label: 'Feed', href: '/feed', icon: <FiGrid size={20} /> },
         { label: 'Currents', href: '/currents', icon: <FiPlayCircle size={20} /> },
+        { label: 'Search', href: '/search', icon: <FiSearch size={20} /> },
         { label: 'Chat', href: '/chat', icon: <FiMessageCircle size={20} />, badge: chatUnreadCount },
-        { label: 'Alerts', href: '/notifications', icon: <FiBell size={20} /> },
         {
           label: 'Profile',
           href: `/profile/${user.username}`,
@@ -102,6 +104,7 @@ export default function Layout() {
     : [
         { label: 'Feed', href: '/feed', icon: <FiGrid size={20} /> },
         { label: 'Currents', href: '/currents', icon: <FiPlayCircle size={20} /> },
+        { label: 'Search', href: '/search', icon: <FiSearch size={20} /> },
         { label: 'Log in', href: '/login', icon: <FiLogIn size={20} /> }
       ];
 
@@ -116,6 +119,8 @@ export default function Layout() {
     location.pathname === "/" ||
     location.pathname.startsWith("/currents") ||
     location.pathname.startsWith("/chat");
+
+  const isProfileRoute = location.pathname.startsWith("/profile");
 
   return (
     <div className={`${isFixedViewport ? "h-dvh overflow-hidden" : "min-h-screen"} bg-white dark:bg-zinc-950 text-gray-900 dark:text-gray-100`}>
@@ -264,9 +269,17 @@ export default function Layout() {
 
             <button
               onClick={() => setMenuOpen(!menuOpen)}
-              className="md:hidden p-2 text-gray-600 dark:text-gray-300 hover:text-tide-600 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800 transition-all"
+              className="md:hidden relative p-2 text-gray-600 dark:text-gray-300 hover:text-tide-600 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800 transition-all"
+              aria-label={notificationCount > 0 ? `Menu, ${notificationCount} unread notifications` : "Menu"}
             >
-              {menuOpen ? <FiX size={20} /> : <FiMenu size={20} />}
+              <span className="relative block">
+                {menuOpen ? <FiX size={20} /> : <FiMenu size={20} />}
+                {user && notificationCount > 0 && (
+                  <span className="absolute -top-1.5 -right-1.5 bg-coral-500 text-white text-[10px] font-bold min-w-[16px] h-4 flex items-center justify-center rounded-full px-1">
+                    {notificationCount > 99 ? "99+" : notificationCount}
+                  </span>
+                )}
+              </span>
             </button>
           </div>
         </div>
@@ -451,14 +464,14 @@ export default function Layout() {
       <NotificationToast />
       <CookieConsent />
 
-      <main className={`${location.pathname.startsWith("/chat") ? "pt-0 md:pt-14 h-full overflow-hidden" : location.pathname === "/" || location.pathname.startsWith("/currents") ? "pt-0 h-full overflow-hidden" : "pt-14"} ${location.pathname.startsWith("/currents") ? "bg-black" : ""} ${location.pathname === "/" || location.pathname.startsWith("/waves/") || location.pathname.startsWith("/chat") || location.pathname === "/currents/new" ? "" : "pb-20"} md:pb-0`}>
+      <main className={`${location.pathname.startsWith("/chat") ? "pt-0 md:pt-14 h-full overflow-hidden" : location.pathname === "/" || location.pathname.startsWith("/currents") ? "pt-0 h-full overflow-hidden" : "pt-14"} ${location.pathname.startsWith("/currents") ? "bg-black" : ""} ${location.pathname === "/" || location.pathname.startsWith("/waves/") || location.pathname.startsWith("/chat") || location.pathname === "/currents/new" ? "" : isProfileRoute ? "pb-24" : "pb-20 md:pb-0"}`}>
         <Outlet />
       </main>
 
       {location.pathname !== "/" && !location.pathname.startsWith("/waves/") && !location.pathname.match(/^\/chat\/[^/]+$/) && location.pathname !== "/currents/new" && (
       <nav
-        aria-label="Mobile navigation"
-        className="fixed inset-x-0 bottom-3 z-50 flex justify-center px-2 pointer-events-none md:hidden"
+        aria-label={isProfileRoute ? "Floating navigation" : "Mobile navigation"}
+        className={`fixed inset-x-0 bottom-3 z-50 flex justify-center px-2 pointer-events-none ${isProfileRoute ? "" : "md:hidden"}`}
         style={{ bottom: "max(0.75rem, env(safe-area-inset-bottom))" }}
       >
         <div className="pointer-events-auto max-w-full flex justify-center">
@@ -475,7 +488,7 @@ export default function Layout() {
             layout="joined"
             collapse="never"
             iconOnly
-            highlightColor="#0d9488"
+            highlightColor={isProfileRoute ? "#06b6d4" : "#0d9488"}
             className="pill-nav--mobile-dock"
             onItemClick={(item) => {
               if (item.label === 'Log in') navigate('/login');
@@ -486,7 +499,7 @@ export default function Layout() {
       )}
 
       {location.pathname !== "/" && !location.pathname.startsWith("/chat") && (
-      <footer className="hidden md:block border-t border-gray-100 dark:border-gray-800 bg-white dark:bg-zinc-950">
+      <footer className={`hidden md:block border-t border-gray-100 dark:border-gray-800 bg-white dark:bg-zinc-950 ${isProfileRoute ? "pb-20" : ""}`}>
         <div className="max-w-7xl mx-auto px-4 py-4">
           <div className="flex items-center justify-center gap-6 text-xs text-gray-400 dark:text-gray-500">
             <span>&copy; 2026 Vibeflow</span>

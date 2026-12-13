@@ -38,8 +38,9 @@ function VideoSlide({ src, isVisible }) {
     <CustomVideoPlayer
       ref={playerRef}
       src={src}
+      autoPlay={false}
       useAutoplay={false}
-      className="w-full max-h-[32rem] bg-black/5 dark:bg-black/20"
+      className="w-full max-h-[32rem]"
     />
   );
 }
@@ -86,20 +87,30 @@ export default function MediaCarousel({ files }) {
         className="flex transition-transform duration-300 ease-out"
         style={{ transform: `translateX(-${current * 100}%)` }}
       >
-        {files.map((file, i) => (
-          <div key={i} className="min-w-0 w-full shrink-0">
-            {file.type === "video" ? (
-              <VideoSlide src={file.url} isVisible={i === current} />
-            ) : (
-              <img
-                src={file.url}
-                alt=""
-                className="w-full max-h-[32rem] object-contain bg-black/5 dark:bg-black/20"
-                draggable={false}
-              />
-            )}
-          </div>
-        ))}
+        {files.map((file, i) => {
+          const isVideo =
+            file.type === "video" ||
+            Boolean(file.url?.match(/\.(mp4|mov|webm|m4v)$/i));
+          const isAudio = file.type === "audio";
+          return (
+            <div key={i} className="min-w-0 w-full shrink-0">
+              {isVideo ? (
+                <VideoSlide src={file.url} isVisible={i === current} />
+              ) : isAudio ? (
+                <div className="p-6 flex items-center justify-center bg-zinc-900">
+                  <audio src={file.url} controls className="w-full max-w-md" />
+                </div>
+              ) : (
+                <img
+                  src={file.url}
+                  alt=""
+                  className="w-full max-h-[32rem] object-contain bg-black/5 dark:bg-black/20"
+                  draggable={false}
+                />
+              )}
+            </div>
+          );
+        })}
       </div>
 
       {hasMultiple && (
