@@ -43,18 +43,29 @@ export async function fetchLatestSongs(limit = 12) {
     .filter((r) => r.trackId && r.previewUrl);
 }
 
-// Resolves an iTunes selection to a persisted MusicTrack id (deduped
-// server-side by itunes_track_id). Returns null when nothing selected.
+// Formats track duration in milliseconds as m:ss (e.g. 0:30, 3:14).
+export function formatDuration(ms) {
+  const totalSec = Math.max(0, Math.round(Number(ms || 0) / 1000));
+  if (!totalSec) return "";
+  const mins = Math.floor(totalSec / 60);
+  const secs = totalSec % 60;
+  return `${mins}:${secs.toString().padStart(2, "0")}`;
+}
+
+// Resolves a library or uploaded track to a persisted MusicTrack id
+// (deduped server-side by itunes_track_id). Returns null when nothing selected.
 export async function createMusicTrack(track) {
   if (!track) return null;
+  const fallbackArt =
+    typeof window !== "undefined" ? `${window.location.origin}/No4.png` : "/No4.png";
   const res = await api.post("/music/tracks", {
     music_track: {
-      title: track.trackName,
-      artist: track.artistName,
+      title: track.trackName || "Untitled Audio",
+      artist: track.artistName || "Original Audio",
       audio_url: track.previewUrl,
-      cover_art: track.artworkUrl,
+      cover_art: track.artworkUrl || fallbackArt,
       itunes_track_id: String(track.trackId),
-      duration_ms: String(track.durationMs || 0),
+      duration_ms: String(Math.round(Number(track.durationMs || 0))),
     },
   });
   return res.data.data?.music_track?.id || null;

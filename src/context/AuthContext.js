@@ -144,7 +144,8 @@ export function AuthProvider({ children }) {
     const initAuth = async () => {
       if (token) {
         try {
-          const res = await api.get("/auth/me");
+          const res = await api.get("/auth/me", { validateStatus: (s) => s < 500 });
+          if (res.status !== 200) throw new Error("no session");
           const u = res.data.data.user;
           setUser(u);
           localStorage.setItem("user", JSON.stringify(u));
@@ -187,12 +188,26 @@ export function AuthProvider({ children }) {
   };
 
   const loginWithNeon = useCallback(async (neonToken) => {
-    if (!neonToken) throw new Error('Google sign-in did not provide an API token.');
-    localStorage.setItem('token', neonToken);
-    const res = await api.get('/auth/me');
-    const u = res.data.data.user;
+    console.log('loginWithNeon token:', neonToken, typeof neonToken);
+    let t = neonToken;
+    if (t && typeof t === 'object') t = t.token || t.jwt || t.value || JSON.stringify(t);
+    if (!t) throw new Error('Google sign-in did not provide an API token.');
+    const res = await api.post('/auth/neon', { token: String(t) });
+    const { token, user: u } = res.data.data;
+    localStorage.setItem('token', token);
+    localStorage.setItem('user', JSON.stringify(u));
     setUser(u);
-    localStorage.setItem("user", JSON.stringify(u));
+    setupRealtime();
+    return u;
+  }, [setupRealtime]);
+
+  const loginWithGoogle = useCallback(async (credential) => {
+    if (!credential) throw new Error('Google sign-in did not provide a credential.');
+    const res = await api.post('/auth/google', { credential });
+    const { token, user: u } = res.data.data;
+    localStorage.setItem('token', token);
+    localStorage.setItem('user', JSON.stringify(u));
+    setUser(u);
     setupRealtime();
     return u;
   }, [setupRealtime]);
@@ -238,7 +253,7 @@ export function AuthProvider({ children }) {
 
   return (
     <AuthContext.Provider
-      value={{ user, loading, login, register, logout, updateUser, loginWithNeon, notificationCount, chatUnreadCount, fetchCounts, onlineUsers, connectionStatus, sidebarRefresh, showPresence, setShowPresence, streak, pingUser }}
+      value={{ user, loading, login, register, logout, updateUser, loginWithNeon, loginWithGoogle, notificationCount, chatUnreadCount, fetchCounts, onlineUsers, connectionStatus, sidebarRefresh, showPresence, setShowPresence, streak, pingUser }}
     >
       {children}
     </AuthContext.Provider>

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
-import { authClient, getNeonJWT } from '../../lib/auth-client';
+import { authClient } from '../../lib/auth-client';
 
 export default function NeonCallback() {
   const navigate = useNavigate();
@@ -12,19 +12,19 @@ export default function NeonCallback() {
     let active = true;
     (async () => {
       try {
-        // Wait for Neon Auth to establish session after OAuth redirect
+        let session = null;
         for (let attempt = 0; attempt < 10; attempt++) {
           const { data, error: sessionError } = await authClient.getSession();
           if (sessionError) throw sessionError;
-          if (data?.session) {
-            const neonToken = await getNeonJWT();
-            await loginWithNeon(neonToken);
-            if (active) navigate('/feed', { replace: true });
-            return;
-          }
+          if (data?.session?.token) { session = data; break; }
           await new Promise(r => setTimeout(r, 500));
         }
-        throw new Error('Google sign-in did not return a session in time.');
+        if (!session?.session?.token) {
+          throw new Error('Google sign-in did not return a session in time.');
+        }
+        const neonToken = session.session.token;
+        await loginWithNeon(neonToken);
+        if (active) navigate('/feed', { replace: true });
       } catch (err) {
         if (active) setError(err?.message || 'Could not complete Google sign-in.');
       }

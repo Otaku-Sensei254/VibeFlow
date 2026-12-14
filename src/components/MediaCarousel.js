@@ -48,7 +48,7 @@ function VideoSlide({ src, isVisible, defaultMuted, muted, onMuteChange }) {
       initialMuted={defaultMuted}
       muted={muted}
       onMuteChange={onMuteChange}
-      className="w-full max-h-[32rem]"
+      className="w-full max-h-[32rem] !bg-transparent"
     />
   );
 }
@@ -90,14 +90,14 @@ export default function MediaCarousel({ files: allFiles, defaultMuted, muted, on
 
   return (
     <div
-      className="relative rounded-xl overflow-hidden bg-black/5 dark:bg-black/20 select-none"
+      className="relative rounded-xl overflow-hidden bg-slate-100/70 dark:bg-zinc-900/50 backdrop-blur-xl select-none"
       onMouseEnter={() => setShowArrows(true)}
       onMouseLeave={() => setShowArrows(false)}
       onTouchStart={onTouchStart}
       onTouchEnd={onTouchEnd}
     >
       <div
-        className="flex transition-transform duration-300 ease-out"
+        className="flex items-stretch transition-transform duration-300 ease-out"
         style={{ transform: `translateX(-${current * 100}%)` }}
       >
         {files.map((file, i) => {
@@ -106,20 +106,57 @@ export default function MediaCarousel({ files: allFiles, defaultMuted, muted, on
             Boolean(file.url?.match(/\.(mp4|mov|webm|m4v)$/i));
           const isAudio = file.type === "audio";
           return (
-            <div key={i} className="min-w-0 w-full shrink-0">
+            <div
+              key={i}
+              className="relative min-w-0 w-full shrink-0 flex items-center justify-center overflow-hidden"
+            >
               {isVideo ? (
-                <VideoSlide src={file.url} isVisible={i === current} defaultMuted={defaultMuted} muted={muted} onMuteChange={onMuteChange} />
+                <>
+                  <div
+                    aria-hidden="true"
+                    className="absolute inset-0 bg-gradient-to-br from-slate-200/80 via-white/55 to-cyan-100/60 dark:from-zinc-900/85 dark:via-slate-900/75 dark:to-cyan-950/60 backdrop-blur-2xl pointer-events-none"
+                  />
+                  <div className="relative z-10 w-full flex items-center justify-center">
+                    <VideoSlide
+                      src={file.url}
+                      isVisible={i === current}
+                      defaultMuted={defaultMuted}
+                      muted={muted}
+                      onMuteChange={onMuteChange}
+                    />
+                  </div>
+                </>
               ) : isAudio ? (
-                <div className="p-6 flex items-center justify-center bg-zinc-900">
-                  <audio src={file.url} controls className="w-full max-w-md" />
-                </div>
+                <>
+                  <div
+                    aria-hidden="true"
+                    className="absolute inset-0 bg-gradient-to-br from-cyan-500/15 via-slate-900/75 to-purple-500/20 backdrop-blur-2xl pointer-events-none"
+                  />
+                  <div className="relative z-10 p-6 w-full flex items-center justify-center">
+                    <audio src={file.url} controls className="w-full max-w-md" />
+                  </div>
+                </>
               ) : (
-                <img
-                  src={file.url}
-                  alt=""
-                  className="w-full max-h-[32rem] object-contain bg-black/5 dark:bg-black/20"
-                  draggable={false}
-                />
+                <>
+                  {/* Ambient glassified backdrop from the image itself to eliminate flat black gaps */}
+                  <img
+                    src={file.url}
+                    alt=""
+                    aria-hidden="true"
+                    className="absolute inset-0 w-full h-full object-cover scale-125 blur-2xl opacity-75 dark:opacity-55 saturate-150 pointer-events-none select-none"
+                    draggable={false}
+                  />
+                  <div
+                    aria-hidden="true"
+                    className="absolute inset-0 bg-white/30 dark:bg-zinc-950/40 backdrop-blur-xl shadow-[inset_0_1px_0_rgba(255,255,255,0.25)] pointer-events-none"
+                  />
+                  <img
+                    src={file.url}
+                    alt=""
+                    className="relative z-10 w-full max-h-[32rem] object-contain drop-shadow-sm"
+                    draggable={false}
+                  />
+                </>
               )}
             </div>
           );
@@ -130,7 +167,7 @@ export default function MediaCarousel({ files: allFiles, defaultMuted, muted, on
         <>
           <button
             onClick={prev}
-            className={`absolute left-2 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-white/80 dark:bg-gray-900/80 text-gray-700 dark:text-gray-300 flex items-center justify-center shadow-md hover:bg-white dark:hover:bg-gray-900 transition-all duration-200 ${
+            className={`absolute left-2 top-1/2 -translate-y-1/2 z-20 w-8 h-8 rounded-full bg-white/80 dark:bg-gray-900/80 backdrop-blur-md text-gray-700 dark:text-gray-300 flex items-center justify-center shadow-md hover:bg-white dark:hover:bg-gray-900 transition-all duration-200 ${
               showArrows ? "opacity-100" : "opacity-0"
             }`}
           >
@@ -138,7 +175,7 @@ export default function MediaCarousel({ files: allFiles, defaultMuted, muted, on
           </button>
           <button
             onClick={next}
-            className={`absolute right-2 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-white/80 dark:bg-gray-900/80 text-gray-700 dark:text-gray-300 flex items-center justify-center shadow-md hover:bg-white dark:hover:bg-gray-900 transition-all duration-200 ${
+            className={`absolute right-2 top-1/2 -translate-y-1/2 z-20 w-8 h-8 rounded-full bg-white/80 dark:bg-gray-900/80 backdrop-blur-md text-gray-700 dark:text-gray-300 flex items-center justify-center shadow-md hover:bg-white dark:hover:bg-gray-900 transition-all duration-200 ${
               showArrows ? "opacity-100" : "opacity-0"
             }`}
           >
@@ -148,7 +185,7 @@ export default function MediaCarousel({ files: allFiles, defaultMuted, muted, on
       )}
 
       {hasMultiple && (
-        <div className="absolute bottom-2 left-1/2 -translate-x-1/2 flex gap-1.5">
+        <div className="absolute bottom-2 left-1/2 -translate-x-1/2 z-20 flex gap-1.5 px-2 py-1 rounded-full bg-black/25 backdrop-blur-md">
           {files.map((_, i) => (
             <button
               key={i}
@@ -164,7 +201,7 @@ export default function MediaCarousel({ files: allFiles, defaultMuted, muted, on
       )}
 
       {hasMultiple && (
-        <div className="absolute top-2 right-2 px-2 py-0.5 rounded-full bg-black/50 text-white text-xs font-medium">
+        <div className="absolute top-2 right-2 z-20 px-2 py-0.5 rounded-full bg-black/45 backdrop-blur-md text-white text-xs font-medium">
           {current + 1}/{files.length}
         </div>
       )}

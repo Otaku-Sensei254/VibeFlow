@@ -173,6 +173,12 @@ export function joinChannel(topic, callbacks = {}) {
     return;
   }
 
+  // If the channel was left (e.g. after a reconnect) but the instance is
+  // still cached, recreate it so join() is only ever called once per instance.
+  if (channels[topic] && !joinedTopics.has(topic)) {
+    try { channels[topic].leave(); } catch {}
+    delete channels[topic];
+  }
   if (!channels[topic]) {
     channels[topic] = socket.channel(topic);
   }

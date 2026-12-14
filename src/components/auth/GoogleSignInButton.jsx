@@ -10,8 +10,6 @@ export default function GoogleSignInButton({ callbackURL = window.location.origi
     setError('');
     setLoading(true);
     try {
-      // Use Neon Auth for Google OAuth - this redirects to Google
-      // Session will be established via cookies, then app reloads to /feed
       await signInWithGoogle(callbackURL);
     } catch (err) {
       setError(err?.message || 'Failed to sign in with Google');
