@@ -8,12 +8,13 @@ import {
   FiGrid, FiHeart, FiMessageCircle, FiPlay, FiBookmark, FiX,
   FiCalendar, FiUsers, FiUserCheck, FiCamera, FiSend, FiShield,
   FiLoader, FiMail, FiStar, FiImage, FiEdit2, FiShoppingBag,
-  FiLayers, FiLink
+  FiLayers, FiLink, FiMusic
 } from "react-icons/fi";
 import { GiBigWave } from "react-icons/gi";
 import { DARK_USERNAME_STYLES } from "../../constants/usernameStyles";
 import { showToast } from "../../utils/toast";
 import { getMediaUrl } from "../../utils/media";
+import { getPostMusic } from "../../utils/music";
 
 function formatDate(dateStr) {
   if (!dateStr) return "";
@@ -93,6 +94,11 @@ function PostGridCard({ post, isSaved = false, isCurrent = false }) {
       {isSaved && (
         <div className="absolute top-2.5 left-2.5 z-20 w-7 h-7 rounded-full bg-black/60 backdrop-blur-md border border-tide-400/40 flex items-center justify-center shadow-lg">
           <FiBookmark size={12} className="text-flow-300" />
+        </div>
+      )}
+      {getPostMusic(post) && (
+        <div className="absolute bottom-2.5 left-2.5 z-20 w-7 h-7 rounded-full bg-black/60 backdrop-blur-md border border-white/15 flex items-center justify-center shadow-lg" title={getPostMusic(post).title}>
+          <FiMusic size={12} className="text-white" />
         </div>
       )}
 
@@ -730,16 +736,16 @@ export default function UserProfile() {
 
             {/* Action Buttons */}
             <div className="flex flex-wrap items-center gap-2 sm:gap-2.5">
-              <Link
-                to="/wave-store"
-                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-flow-500 to-tide-500 hover:from-flow-400 hover:to-tide-400 text-zinc-950 text-xs sm:text-sm font-bold shadow-lg shadow-cyan-500/25 hover:-translate-y-0.5 active:scale-[0.98] transition-all"
-              >
-                <FiShoppingBag size={15} />
-                Wave Store
-              </Link>
-
               {isOwn ? (
                 <>
+                  <Link
+                    to="/wave-store"
+                    className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-flow-500 to-tide-500 hover:from-flow-400 hover:to-tide-400 text-zinc-950 text-xs sm:text-sm font-bold shadow-lg shadow-cyan-500/25 hover:-translate-y-0.5 active:scale-[0.98] transition-all"
+                  >
+                    <FiShoppingBag size={15} />
+                    Wave Store
+                  </Link>
+
                   <Link
                     to={`/users/${u.username}/creator-hub`}
                     className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-purple-600 via-fuchsia-600 to-pink-500 hover:brightness-110 text-white text-xs sm:text-sm font-semibold shadow-lg shadow-fuchsia-600/25 hover:-translate-y-0.5 active:scale-[0.98] transition-all"

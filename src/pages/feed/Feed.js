@@ -6,6 +6,7 @@ import PostCard from "../../components/PostCard";
 import { joinChannel, onChannel } from "../../utils/realtime";
 import { FiSearch, FiTrendingUp, FiClock, FiUsers } from "react-icons/fi";
 import { PostCardSkeleton } from "../../components/Skeleton";
+import { getPostLikeState, subscribePostLikeState } from "../../utils/postLikeState";
 
 const CATEGORIES = [
   "Tech", "Drama", "Action", "Music", "Fitness", "Sports",
@@ -39,6 +40,8 @@ export default function Feed() {
   const [suggestions, setSuggestions] = useState({ users: [], posts: [] });
   const [waveGroups, setWaveGroups] = useState([]);
   const observer = useRef();
+  const currentUserIdRef = useRef(user?.id);
+  currentUserIdRef.current = user?.id;
 
   const lastPostRef = useCallback(
     (node) => {
@@ -61,7 +64,16 @@ export default function Feed() {
         const params = { page: pageNum, per_page: 20 };
         if (category) params.category = category;
         const res = await api.get("/feed", { params });
-        const newPosts = res.data.data.posts;
+        const newPosts = (res.data.data.posts || []).map((post) => {
+          const remembered = getPostLikeState(user?.id, post.uuid);
+          return remembered
+            ? {
+                ...post,
+                is_liked: remembered.isLiked,
+                likes_count: remembered.likesCount ?? post.likes_count,
+              }
+            : post;
+        });
         if (pageNum === 1) {
           setPosts(newPosts);
         } else {
@@ -71,8 +83,21 @@ export default function Feed() {
       } catch {}
       setLoading(false);
     },
-    [category]
+    [category, user?.id]
   );
+
+  useEffect(() => subscribePostLikeState((state) => {
+    if (user?.id == null || String(state.userId) !== String(user.id)) return;
+    setPosts((prev) => prev.map((post) => (
+      post.uuid === state.postUuid
+        ? {
+            ...post,
+            is_liked: state.isLiked,
+            likes_count: state.likesCount ?? post.likes_count,
+          }
+        : post
+    )));
+  }), [user?.id]);
 
   useEffect(() => {
     setPage(1);
@@ -108,19 +133,21 @@ export default function Feed() {
       setPosts((prev) => prev.filter((x) => x.uuid !== p.uuid));
     });
     onChannel("relay:feed", "post_liked", (p) => {
+      if (currentUserIdRef.current != null && String(p.user_id) === String(currentUserIdRef.current)) return;
       setPosts((prev) =>
         prev.map((post) =>
           String(post.id) === String(p.post_id)
-            ? { ...post, likes_count: (post.likes_count || 0) + 1, is_liked: true }
+            ? { ...post, likes_count: (post.likes_count || 0) + 1 }
             : post
         )
       );
     });
     onChannel("relay:feed", "post_unliked", (p) => {
+      if (currentUserIdRef.current != null && String(p.user_id) === String(currentUserIdRef.current)) return;
       setPosts((prev) =>
         prev.map((post) =>
           String(post.id) === String(p.post_id)
-            ? { ...post, likes_count: Math.max(0, (post.likes_count || 0) - 1), is_liked: false }
+            ? { ...post, likes_count: Math.max(0, (post.likes_count || 0) - 1) }
             : post
         )
       );
@@ -344,7 +371,20 @@ export default function Feed() {
                 key={post.uuid || i}
                 ref={i === posts.length - 1 ? lastPostRef : null}
               >
-                <PostCard post={post} />
+                <PostCard
+                  post={post}
+                  onLike={(uuid, isLiked, likesCount) => {
+                    setPosts((prev) => prev.map((item) => (
+                      item.uuid === uuid
+                        ? {
+                            ...item,
+                            is_liked: isLiked,
+                            likes_count: likesCount ?? item.likes_count,
+                          }
+                        : item
+                    )));
+                  }}
+                />
               </div>
             ))}
             {loading && posts.length === 0 && (

@@ -13,7 +13,12 @@ export default function useVideoAutoplay(videoEl, { threshold = 0.6, enabled = t
       ([entry]) => {
         setIsVisible(entry.isIntersecting);
         if (entry.isIntersecting) {
-          el.play().catch(() => {});
+          el.play().catch((err) => {
+            if (err?.name === "NotAllowedError" && !el.muted) {
+              el.muted = true;
+              el.play().catch(() => {});
+            }
+          });
         } else {
           el.pause();
         }

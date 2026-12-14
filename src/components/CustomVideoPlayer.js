@@ -7,7 +7,8 @@ const CustomVideoPlayer = forwardRef(function CustomVideoPlayer(
     src,
     poster,
     isImage = false,
-    muted = true,
+    muted,
+    initialMuted,
     autoPlay = true,
     loop = true,
     playsInline = true,
@@ -34,7 +35,7 @@ const CustomVideoPlayer = forwardRef(function CustomVideoPlayer(
       ref={ref}
       src={src}
       poster={poster}
-      initialMuted={muted}
+      initialMuted={initialMuted !== undefined ? initialMuted : muted}
       muted={muted}
       autoPlay={autoPlay}
       loop={loop}

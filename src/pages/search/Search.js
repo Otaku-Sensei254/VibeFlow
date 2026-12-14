@@ -2,11 +2,12 @@ import { useState, useEffect, useRef, useMemo } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import api from "../../utils/api";
 import { getMediaUrl } from "../../utils/media";
+import { getPostMusic } from "../../utils/music";
 import waveLogo from "../../components/images/VibeFlow Neon Wave Logo.png";
 import {
   FiSearch, FiX, FiLoader, FiUsers, FiGrid, FiImage,
   FiTag, FiFilter, FiPlay, FiHeart, FiMessageCircle,
-  FiLayers, FiChevronDown, FiCheck
+  FiLayers, FiChevronDown, FiCheck, FiMusic
 } from "react-icons/fi";
 import { GiBigWave } from "react-icons/gi";
 
@@ -48,6 +49,11 @@ function SearchThumbnailCard({ post, forceCurrent = false }) {
       aria-label={post.title || post.content || "View post"}
       className="group relative block mb-2.5 sm:mb-3.5 break-inside-avoid overflow-hidden rounded-xl sm:rounded-2xl bg-white dark:bg-[#0B0B0F] border border-zinc-200/80 dark:border-white/[0.08] shadow-sm dark:shadow-lg dark:shadow-black/50 hover:border-cyan-400/70 dark:hover:border-cyan-400/50 hover:shadow-cyan-500/15 transition-all duration-300"
     >
+      {getPostMusic(post) && (
+        <div className="absolute bottom-2.5 left-2.5 z-20 w-7 h-7 rounded-full bg-black/60 backdrop-blur-md border border-white/15 flex items-center justify-center shadow-lg" title={getPostMusic(post).title}>
+          <FiMusic size={12} className="text-white" />
+        </div>
+      )}
       {mediaUrl ? (
         <div className="relative overflow-hidden bg-zinc-100 dark:bg-[#0B0B0F]">
           {isVideo ? (

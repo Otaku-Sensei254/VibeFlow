@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { useParams, Link, useNavigate } from "react-router-dom";
 import api from "../../utils/api";
 import { useAuth } from "../../context/AuthContext";
@@ -12,6 +12,10 @@ import {
   FiTrash2, FiLoader
 } from "react-icons/fi";
 import MediaCarousel from "../../components/MediaCarousel";
+import MusicAttachmentPlayer from "../../components/MusicAttachmentPlayer";
+import { getPostMusic, stripMusicMediaFiles } from "../../utils/music";
+import { getPostLikeState, setPostLikeState } from "../../utils/postLikeState";
+import { getPostDetailMuteChoice, setPostDetailMuteChoice } from "../../utils/mediaPrefs";
 import CommentSection from "../../components/comments/CommentSection";
 
 function formatTime(dateStr) {
@@ -65,6 +69,7 @@ export default function PostDetail() {
   const navigate = useNavigate();
 
   const [post, setPost] = useState(null);
+  const [detailMuted, setDetailMuted] = useState(() => getPostDetailMuteChoice() ?? false);
   const [loading, setLoading] = useState(true);
   const [errorType, setErrorType] = useState(null);
   const [showShareModal, setShowShareModal] = useState(false);
@@ -78,6 +83,7 @@ export default function PostDetail() {
   const [copiedLink, setCopiedLink] = useState(false);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const likeInFlightRef = useRef(false);
 
   const authorId = post?.user?.id;
   const isOwner = Boolean(user && authorId && user.id === authorId);
@@ -87,11 +93,24 @@ export default function PostDetail() {
       : false
     : false;
 
+  const handleDetailMuteChange = (muted) => {
+    setDetailMuted(muted);
+    setPostDetailMuteChoice(muted);
+  };
+
   const loadPost = useCallback(async () => {
     setLoading(true);
     try {
       const res = await api.get(`/posts/${uuid}`);
-      const p = res.data.data.post;
+      const fetchedPost = res.data.data.post;
+      const rememberedLike = getPostLikeState(user?.id, uuid);
+      const p = rememberedLike
+        ? {
+            ...fetchedPost,
+            is_liked: rememberedLike.isLiked,
+            likes_count: rememberedLike.likesCount ?? fetchedPost.likes_count,
+          }
+        : fetchedPost;
       if (p?.content_type === "current") {
         navigate(`/currents/${uuid}`, { replace: true });
         return;
@@ -106,11 +125,15 @@ export default function PostDetail() {
       else setErrorType("not_found");
     }
     setLoading(false);
-  }, [uuid, setFollowState, navigate]);
+  }, [uuid, user?.id, setFollowState, navigate]);
 
   useEffect(() => {
     loadPost();
   }, [loadPost]);
+
+  useEffect(() => {
+    setDetailMuted(getPostDetailMuteChoice() ?? false);
+  }, [uuid]);
 
   const postId = post?.id;
 
@@ -119,11 +142,11 @@ export default function PostDetail() {
     joinChannel(`relay:post:${uuid}`, {});
 
     const onLike = (p) => {
-      if (p.user_id === user?.id) return;
+      if (user?.id != null && String(p.user_id) === String(user.id)) return;
       setPost((prev) => (prev ? { ...prev, likes_count: (prev.likes_count || 0) + 1 } : prev));
     };
     const onUnlike = (p) => {
-      if (p.user_id === user?.id) return;
+      if (user?.id != null && String(p.user_id) === String(user.id)) return;
       setPost((prev) =>
         prev ? { ...prev, likes_count: Math.max(0, (prev.likes_count || 0) - 1) } : prev
       );
@@ -174,6 +197,8 @@ export default function PostDetail() {
       navigate("/login");
       return;
     }
+    if (likeInFlightRef.current) return;
+    likeInFlightRef.current = true;
     const was = post.is_liked;
     setPost((prev) => ({
       ...prev,
@@ -181,13 +206,22 @@ export default function PostDetail() {
       likes_count: was ? Math.max(0, prev.likes_count - 1) : prev.likes_count + 1,
     }));
     try {
-      await api.post(`/posts/${uuid}/like`);
+      const res = await api.post(`/posts/${uuid}/like`);
+      const responseData = res.data?.data || {};
+      const nextLiked = responseData.liked ?? responseData.is_liked ?? !was;
+      const nextCount = Number.isFinite(responseData.likes_count)
+        ? responseData.likes_count
+        : Math.max(0, (post.likes_count || 0) + (was ? -1 : 1));
+      setPost((prev) => ({ ...prev, is_liked: nextLiked, likes_count: nextCount }));
+      setPostLikeState(user.id, uuid, nextLiked, nextCount);
     } catch {
       setPost((prev) => ({
         ...prev,
         is_liked: was,
         likes_count: was ? prev.likes_count + 1 : Math.max(0, prev.likes_count - 1),
       }));
+    } finally {
+      likeInFlightRef.current = false;
     }
   };
 
@@ -523,19 +557,24 @@ export default function PostDetail() {
           {/* Main Post Card */}
           <article className="bg-white dark:bg-[#0B0B0F] lg:rounded-3xl shadow-sm dark:shadow-xl dark:shadow-black/40 border-y lg:border border-zinc-200/80 dark:border-white/[0.08] overflow-hidden">
             {/* Media Frame */}
-            {post.media_files?.length > 0 && (
+            {stripMusicMediaFiles(post.media_files).length > 0 && (
               <div className="bg-black border-b border-zinc-200/60 dark:border-white/[0.06]">
-                <MediaCarousel files={post.media_files} />
+                <MediaCarousel
+                  files={post.media_files}
+                  defaultMuted={false}
+                  muted={detailMuted}
+                  onMuteChange={handleDetailMuteChange}
+                />
               </div>
             )}
-
             <div className="p-5 sm:p-7 lg:p-8">
               {/* Author Row */}
               <div className="flex items-center justify-between gap-3 mb-5">
-                <Link
-                  to={`/profile/${post.user?.username}`}
-                  className="flex items-center gap-3 group min-w-0"
-                >
+                <div className="min-w-0 flex-1">
+                  <Link
+                    to={`/profile/${post.user?.username}`}
+                    className="flex items-center gap-3 group min-w-0"
+                  >
                   <div className="relative shrink-0 p-[2px] rounded-full bg-gradient-to-tr from-tide-500 to-flow-400">
                     <img
                       src={authorAvatar}
@@ -581,7 +620,20 @@ export default function PostDetail() {
                       )}
                     </div>
                   </div>
-                </Link>
+                  </Link>
+                  {getPostMusic(post) && (
+                    <MusicAttachmentPlayer
+                      musicTrack={getPostMusic(post)}
+                      autoplay
+                      loop={post.content_type === "current"}
+                      compact
+                      muted={detailMuted}
+                      showMuteControl
+                      alwaysPlay
+                      onMuteChange={handleDetailMuteChange}
+                    />
+                  )}
+                </div>
 
                 <div className="flex items-center gap-2 shrink-0">
                   {!isOwner && (
@@ -691,6 +743,9 @@ export default function PostDetail() {
                 <button
                   type="button"
                   onClick={toggleLike}
+                  disabled={likeInFlightRef.current}
+                  aria-pressed={Boolean(post.is_liked)}
+                  aria-label={post.is_liked ? "Unlike post" : "Like post"}
                   className={`flex items-center gap-1.5 text-xs sm:text-sm font-semibold px-3.5 py-2 rounded-xl transition-all ${
                     post.is_liked
                       ? "text-coral-500 bg-coral-50 dark:bg-coral-500/15 ring-1 ring-coral-500/25"

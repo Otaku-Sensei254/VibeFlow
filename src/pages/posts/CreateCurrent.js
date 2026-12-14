@@ -6,6 +6,8 @@ import {
   FiX, FiCamera, FiMusic, FiType, FiSmile, FiSun, FiRefreshCw,
   FiChevronRight, FiSend, FiImage, FiMic, FiScissors, FiSave
 } from "react-icons/fi";
+import MusicPicker from "../../components/MusicPicker";
+import { createMusicTrack } from "../../utils/music";
 
 const CATEGORIES = [
   "Tech", "Drama", "Action", "Fiction", "Music", "Fitness", "Sports",
@@ -20,7 +22,6 @@ export default function CreateCurrent() {
   const mediaRecorderRef = useRef(null);
   const chunksRef = useRef([]);
   const fileInputRef = useRef(null);
-  const previewAudioRef = useRef(null);
   const audioRef = useRef(null);
 
   const [step, setStep] = useState("capture");
@@ -42,12 +43,8 @@ export default function CreateCurrent() {
   const [tagInput, setTagInput] = useState("");
   const [publishing, setPublishing] = useState(false);
 
-  // Music state
-  const [musicQuery, setMusicQuery] = useState("");
-  const [musicResults, setMusicResults] = useState([]);
+  // Music state (picker UI lives in components/MusicPicker)
   const [selectedMusic, setSelectedMusic] = useState(null);
-  const [searchingMusic, setSearchingMusic] = useState(false);
-  const [previewingTrackId, setPreviewingTrackId] = useState(null);
   const [showMusicSearch, setShowMusicSearch] = useState(false);
 
   const [trimStart, setTrimStart] = useState(0);
@@ -236,31 +233,16 @@ export default function CreateCurrent() {
       const contentType = previewType === "video" ? "video/webm" : "image/jpeg";
       const mediaUrl = await uploadMedia(blob, contentType);
 
-      let musicTrackId = null;
-      if (selectedMusic) {
-        const musicRes = await api.post("/music/tracks", {
-          music_track: {
-            title: selectedMusic.trackName,
-            artist: selectedMusic.artistName,
-            audio_url: selectedMusic.previewUrl,
-            cover_art: selectedMusic.artworkUrl,
-            itunes_track_id: String(selectedMusic.trackId),
-            duration_ms: String(selectedMusic.durationMs || 0),
-          },
-        });
-        musicTrackId = musicRes.data.data?.music_track?.id;
-      }
+      const musicTrackId = selectedMusic ? await createMusicTrack(selectedMusic) : null;
 
       const mediaFiles = [{ url: mediaUrl, type: previewType }];
-      if (musicTrackId) {
-        mediaFiles.push({ url: selectedMusic.previewUrl, type: "audio", music_track_id: musicTrackId });
-      }
 
       await api.post("/currents", {
         current: {
           title: caption?.trim().slice(0, 100) || "Current",
           content: caption?.trim() || "Shared a Current",
           media_files: mediaFiles,
+          ...(musicTrackId ? { music_track_id: musicTrackId } : {}),
           tags: tags,
           category: category || "Music",
           status: "published",
@@ -282,11 +264,13 @@ export default function CreateCurrent() {
       const blob = await resp.blob();
       const contentType = previewType === "video" ? "video/webm" : "image/jpeg";
       const mediaUrl = await uploadMedia(blob, contentType);
+      const musicTrackId = selectedMusic ? await createMusicTrack(selectedMusic).catch(() => null) : null;
       await api.post("/currents", {
         current: {
           title: caption?.trim().slice(0, 100) || "Current",
           content: caption?.trim() || "Shared a Current",
           media_files: [{ url: mediaUrl, type: previewType }],
+          ...(musicTrackId ? { music_track_id: musicTrackId } : {}),
           tags: tags,
           category: category || "Music",
           status: "processing",
@@ -297,39 +281,10 @@ export default function CreateCurrent() {
     } catch {}
   };
 
-  // Music search (reused from CreateWave)
-  const searchMusic = async (q) => {
-    setMusicQuery(q);
-    if (!q.trim()) { setMusicResults([]); return; }
-    setSearchingMusic(true);
-    try {
-      const res = await fetch(`https://itunes.apple.com/search?term=${encodeURIComponent(q)}&media=music&limit=12&entity=song`);
-      const data = await res.json();
-      setMusicResults((data.results || []).map((r) => ({
-        trackId: String(r.trackId), trackName: r.trackName, artistName: r.artistName,
-        artworkUrl: r.artworkUrl100?.replace("100x100", "300x300"), previewUrl: r.previewUrl,
-        collectionName: r.collectionName, durationMs: r.trackTimeMillis,
-      })));
-    } catch { setMusicResults([]); }
-    setSearchingMusic(false);
-  };
-
   const handleSelectMusic = (track) => {
     setSelectedMusic(track);
     setShowMusicSearch(false);
-    if (previewAudioRef.current) { previewAudioRef.current.pause(); previewAudioRef.current.src = ""; }
-    setPreviewingTrackId(null);
     if (audioRef.current) { audioRef.current.src = track.previewUrl; audioRef.current.loop = true; audioRef.current.play().catch(() => {}); }
-  };
-
-  const handlePreviewMusic = (track) => {
-    if (previewingTrackId === track.trackId) {
-      previewAudioRef.current?.pause();
-      setPreviewingTrackId(null);
-    } else {
-      if (previewAudioRef.current) { previewAudioRef.current.src = track.previewUrl; previewAudioRef.current.volume = 0.5; previewAudioRef.current.play().catch(() => {}); }
-      setPreviewingTrackId(track.trackId);
-    }
   };
 
   const addTag = () => {
@@ -422,7 +377,7 @@ export default function CreateCurrent() {
       {/* Tool rail */}
       <div className="absolute right-3 top-1/2 -translate-y-1/2 flex flex-col gap-5 z-10">
         {[
-          { icon: FiMusic, label: "Sound", action: () => { setShowMusicSearch(true); searchMusic("trending"); } },
+          { icon: FiMusic, label: "Sound", action: () => setShowMusicSearch(true) },
           { icon: FiType, label: "Text", action: () => {} },
           { icon: FiMic, label: "Voice", action: () => {} },
           { icon: FiSmile, label: "Sticker", action: () => {} },
@@ -458,14 +413,18 @@ export default function CreateCurrent() {
             <span className="text-xs text-white/80 truncate">{selectedMusic.trackName}</span>
             <span className="text-[10px] text-white/40">•</span>
             <span className="text-[10px] text-white/40 truncate">{selectedMusic.artistName}</span>
-            <button onClick={() => setSelectedMusic(null)} className="ml-auto text-white/40 hover:text-white p-0.5"><FiX size={12} /></button>
+            <button onClick={() => { setSelectedMusic(null); if (audioRef.current) { audioRef.current.pause(); audioRef.current.src = ""; } }} className="ml-auto text-white/40 hover:text-white p-0.5"><FiX size={12} /></button>
           </div>
         )}
       </div>
 
       {/* Music search bottom sheet */}
-      {showMusicSearch && renderMusicSearch()}
-      <audio ref={previewAudioRef} onEnded={() => setPreviewingTrackId(null)} />
+      <MusicPicker
+        open={showMusicSearch}
+        onClose={() => setShowMusicSearch(false)}
+        onSelect={handleSelectMusic}
+        selectedTrack={selectedMusic}
+      />
       <audio ref={audioRef} />
     </div>
   );
@@ -544,55 +503,6 @@ export default function CreateCurrent() {
     </div>
   );
 
-  // ---- Music Search (shared) ----
-  const renderMusicSearch = () => (
-    <div className="absolute inset-0 z-20 bg-black/80 backdrop-blur-md flex flex-col"
-      onClick={() => setShowMusicSearch(false)}>
-      <div className="mt-auto bg-gray-900 rounded-t-2xl max-h-[70vh] flex flex-col" onClick={(e) => e.stopPropagation()}>
-        <div className="flex items-center justify-between px-4 py-3 border-b border-white/10">
-          <h3 className="text-white font-semibold">Add Sound</h3>
-          <button onClick={() => setShowMusicSearch(false)} className="text-white/50 hover:text-white p-1"><FiX size={18} /></button>
-        </div>
-        <div className="p-4">
-          <div className="relative">
-            <FiMusic size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-white/40" />
-            <input type="text" value={musicQuery} onChange={(e) => searchMusic(e.target.value)}
-              placeholder="Search songs..." autoFocus
-              className="w-full bg-white/10 text-white rounded-xl pl-9 pr-4 py-2.5 text-sm outline-none focus:ring-2 focus:ring-tide-500/50 placeholder-white/40" />
-          </div>
-        </div>
-        <div className="flex-1 overflow-y-auto px-4 pb-4 space-y-1">
-          {searchingMusic ? (
-            <div className="flex justify-center py-8"><div className="w-6 h-6 border-2 border-white/30 border-t-white rounded-full animate-spin" /></div>
-          ) : musicResults.length === 0 ? (
-            <p className="text-white/40 text-sm text-center py-8">{musicQuery ? "No songs found" : "Type to search"}</p>
-          ) : musicResults.map((track) => (
-            <div key={track.trackId}
-              className={`flex items-center gap-3 p-2 rounded-xl transition ${selectedMusic?.trackId === track.trackId ? 'bg-tide-500/20 ring-1 ring-tide-500/40' : 'hover:bg-white/5'}`}>
-              <button onClick={() => handlePreviewMusic(track)} className="shrink-0 w-12 h-12 rounded-lg overflow-hidden relative group">
-                <img src={track.artworkUrl} alt="" className="w-full h-full object-cover" />
-                <div className={`absolute inset-0 flex items-center justify-center ${previewingTrackId === track.trackId ? 'bg-black/40' : 'bg-black/20 group-hover:bg-black/30'}`}>
-                  {previewingTrackId === track.trackId ? (
-                    <div className="w-4 h-4 border-2 border-white rounded-full animate-spin border-t-transparent" />
-                  ) : (
-                    <svg className="w-5 h-5 text-white ml-0.5" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
-                  )}
-                </div>
-              </button>
-              <button onClick={() => handleSelectMusic(track)} className="flex-1 min-w-0 text-left py-1">
-                <p className="text-sm font-medium text-white truncate">{track.trackName}</p>
-                <p className="text-xs text-white/50 truncate">{track.artistName}</p>
-              </button>
-              <button onClick={() => handleSelectMusic(track)}
-                className={`shrink-0 px-3 py-1.5 rounded-lg text-xs font-semibold transition ${selectedMusic?.trackId === track.trackId ? 'bg-tide-500 text-white' : 'bg-white/10 text-white/60 hover:bg-white/20'}`}>
-                {selectedMusic?.trackId === track.trackId ? "Added" : "Add"}
-              </button>
-            </div>
-          ))}
-        </div>
-      </div>
-    </div>
-  );
 
   if (step === "capture") return renderCaptureStep();
   if (step === "edit") return renderEditStep();

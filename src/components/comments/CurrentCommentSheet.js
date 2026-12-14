@@ -5,7 +5,6 @@ import VideoPlayer from "../VideoPlayer";
 import CommentSection from "./CommentSection";
 
 export default function CurrentCommentSheet({ current, currentUser, onClose }) {
-  const muted = true;
   const videoUrl = current?.media_files?.find((m) => m.type === "video")?.url || "";
 
   useEffect(() => {
@@ -23,7 +22,6 @@ export default function CurrentCommentSheet({ current, currentUser, onClose }) {
         {videoUrl ? (
           <VideoPlayer
             src={videoUrl}
-            muted={muted}
             autoPlay={true}
             loop={true}
             playsInline={true}

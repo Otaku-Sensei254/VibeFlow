@@ -1,8 +1,10 @@
-import { useState, useRef } from "react";
+import { useState, useRef, useEffect } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import api from "../../utils/api";
 import { showToast } from "../../utils/toast";
-import { FiArrowLeft, FiImage, FiX, FiFile } from "react-icons/fi";
+import { FiArrowLeft, FiImage, FiX, FiFile, FiMusic } from "react-icons/fi";
+import MusicPicker from "../../components/MusicPicker";
+import { createMusicTrack } from "../../utils/music";
 
 const CATEGORIES = [
   "Tech", "Drama", "Action", "Fiction", "Music", "Fitness", "Sports",
@@ -24,6 +26,24 @@ export default function CreatePost() {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [selectedFiles, setSelectedFiles] = useState([]);
+  const [selectedMusic, setSelectedMusic] = useState(null);
+  const [showMusicSearch, setShowMusicSearch] = useState(false);
+  const accompanimentRef = useRef(null);
+
+  // Loop the selected track quietly while composing, like Waves does.
+  useEffect(() => {
+    const audio = accompanimentRef.current;
+    if (!audio) return;
+    if (selectedMusic) {
+      audio.src = selectedMusic.previewUrl;
+      audio.loop = true;
+      audio.volume = 0.4;
+      audio.play().catch(() => {});
+    } else {
+      audio.pause();
+      audio.src = "";
+    }
+  }, [selectedMusic]);
 
   const handleFileSelect = (e) => {
     const files = Array.from(e.target.files || []);
@@ -76,8 +96,15 @@ export default function CreatePost() {
         mediaFiles.push({ url: result.url, type: result.resource_type || sf.type });
       }
 
+      let musicTrackId = null;
+      if (selectedMusic) {
+        try {
+          musicTrackId = await createMusicTrack(selectedMusic);
+        } catch {}
+      }
+
       const res = await api.post("/posts", {
-        post: { ...form, tags, media_files: mediaFiles },
+        post: { ...form, tags, media_files: mediaFiles, ...(musicTrackId ? { music_track_id: musicTrackId } : {}) },
       });
 
       const newPost = res.data.data.post;
@@ -199,6 +226,44 @@ export default function CreatePost() {
                 ))}
               </div>
             )}
+          </div>
+
+          {/* Music accompaniment (same picker as Waves/Currents) */}
+          <div>
+            <button
+              type="button"
+              onClick={() => setShowMusicSearch(true)}
+              className="flex items-center gap-2 px-4 py-2.5 border border-dashed border-gray-300 dark:border-gray-600 rounded-xl text-sm text-gray-500 dark:text-gray-400 hover:border-tide-400 dark:hover:border-tide-500 hover:text-tide-600 dark:hover:text-tide-400 transition-all w-full justify-center"
+            >
+              <FiMusic size={18} />
+              {selectedMusic ? "Change sound" : "Add sound"}
+            </button>
+            {selectedMusic && (
+              <div className="flex items-center gap-3 mt-3 px-3 py-2 rounded-xl bg-tide-50 dark:bg-tide-900/20 border border-tide-100 dark:border-tide-800/40">
+                {selectedMusic.artworkUrl && (
+                  <img src={selectedMusic.artworkUrl} alt="" className="w-9 h-9 rounded-lg object-cover shrink-0" />
+                )}
+                <div className="flex-1 min-w-0">
+                  <p className="text-sm font-medium text-gray-900 dark:text-gray-100 truncate">{selectedMusic.trackName}</p>
+                  <p className="text-xs text-gray-500 dark:text-gray-400 truncate">{selectedMusic.artistName}</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setSelectedMusic(null)}
+                  className="p-1 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 shrink-0"
+                  aria-label="Remove music"
+                >
+                  <FiX size={16} />
+                </button>
+              </div>
+            )}
+            <MusicPicker
+              open={showMusicSearch}
+              onClose={() => setShowMusicSearch(false)}
+              onSelect={setSelectedMusic}
+              selectedTrack={selectedMusic}
+            />
+            <audio ref={accompanimentRef} className="hidden" />
           </div>
 
           <button

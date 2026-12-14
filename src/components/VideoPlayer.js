@@ -2,6 +2,7 @@ import { forwardRef, useRef, useEffect, useState, useImperativeHandle } from "re
 import { FiPlay, FiVolume2, FiVolumeX, FiLoader, FiVideoOff } from "react-icons/fi";
 import useVideoAutoplay from "../hooks/useVideoAutoplay";
 import { getMediaUrl } from "../utils/media";
+import { getPersistedMuted, setPersistedMuted, subscribeMutedPref } from "../utils/mediaPrefs";
 
 function formatTime(seconds) {
   if (!seconds || isNaN(seconds)) return "0:00";
@@ -14,7 +15,7 @@ const VideoPlayer = forwardRef(function VideoPlayer(
   {
     src,
     poster,
-    initialMuted = true,
+    initialMuted,
     muted,
     autoPlay = false,
     loop = false,
@@ -30,7 +31,8 @@ const VideoPlayer = forwardRef(function VideoPlayer(
   const videoRef = useRef(null);
   const resolvedSrc = getMediaUrl(src);
   const resolvedPoster = poster ? getMediaUrl(poster) : undefined;
-  const effectiveMutedProp = muted !== undefined ? muted : initialMuted;
+  const effectiveMutedProp =
+    muted !== undefined ? muted : getPersistedMuted(initialMuted !== undefined ? initialMuted : true);
 
   const [isPlaying, setIsPlaying] = useState(false);
   const [isMuted, setIsMuted] = useState(effectiveMutedProp);
@@ -59,6 +61,13 @@ const VideoPlayer = forwardRef(function VideoPlayer(
     }
   }, [muted]);
 
+  useEffect(() => {
+    if (muted !== undefined) return undefined;
+    return subscribeMutedPref((nextMuted) => {
+      setIsMuted(nextMuted);
+    });
+  }, [muted]);
+
   // Event listeners for video state
   useEffect(() => {
     const video = videoRef.current;
@@ -84,6 +93,7 @@ const VideoPlayer = forwardRef(function VideoPlayer(
     const handleTimeUpdate = () => setCurrentTime(video.currentTime);
     const handleCanPlay = () => setIsLoading(false);
     const handlePlaying = () => setIsLoading(false);
+    const handleVolumeChange = () => setIsMuted(video.muted);
     const handleError = (e) => {
       setIsLoading(false);
       setHasError(true);
@@ -97,6 +107,7 @@ const VideoPlayer = forwardRef(function VideoPlayer(
     video.addEventListener("timeupdate", handleTimeUpdate);
     video.addEventListener("canplay", handleCanPlay);
     video.addEventListener("playing", handlePlaying);
+    video.addEventListener("volumechange", handleVolumeChange);
     video.addEventListener("error", handleError);
 
     return () => {
@@ -107,6 +118,7 @@ const VideoPlayer = forwardRef(function VideoPlayer(
       video.removeEventListener("timeupdate", handleTimeUpdate);
       video.removeEventListener("canplay", handleCanPlay);
       video.removeEventListener("playing", handlePlaying);
+      video.removeEventListener("volumechange", handleVolumeChange);
       video.removeEventListener("error", handleError);
     };
   }, [onLoadedData, onError]);
@@ -135,6 +147,7 @@ const VideoPlayer = forwardRef(function VideoPlayer(
       const newMuted = !isMuted;
       videoRef.current.muted = newMuted;
       setIsMuted(newMuted);
+      setPersistedMuted(newMuted);
       onMuteChange?.(newMuted);
     }
   };

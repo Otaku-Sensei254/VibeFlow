@@ -5,6 +5,8 @@ import CurrentCommentSheet from "../../components/comments/CurrentCommentSheet";
 import { useAuth } from "../../context/AuthContext";
 import api from "../../utils/api";
 import VideoPlayer from "../../components/VideoPlayer";
+import MusicAttachmentPlayer from "../../components/MusicAttachmentPlayer";
+import { getPostMusic } from "../../utils/music";
 import verified from "../../components/images/vibeflow_verified2.png";
 
 function formatCount(n) {
@@ -287,6 +289,11 @@ export default function CurrentsFeed() {
                 </Link>
 
               </div>
+              {getPostMusic(post) && (
+                <div className="mb-2 max-w-xs">
+                  <MusicAttachmentPlayer musicTrack={getPostMusic(post)} variant="dark" loop />
+                </div>
+              )}
               <p className="text-white/70 text-xs leading-relaxed line-clamp-2">
                 {post.content || post.title}
               </p>

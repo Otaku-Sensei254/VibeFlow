@@ -3,6 +3,7 @@ import { useParams, useNavigate } from "react-router-dom";
 import { FiX, FiChevronLeft, FiVolume2, FiVolumeX, FiHeart, FiSend, FiShare2, FiUsers, FiMoreHorizontal } from "react-icons/fi";
 import api from "../../utils/api";
 import { useAuth } from "../../context/AuthContext";
+import { getPersistedMuted, setPersistedMuted } from "../../utils/mediaPrefs";
 import CustomVideoPlayer from "../../components/CustomVideoPlayer";
 
 const VIDEO_EXTS = [".mp4", ".webm", ".mov", ".mkv", ".avi", ".m4v"];
@@ -41,7 +42,7 @@ export default function WaveViewer() {
   const [chainEnabled, setChainEnabled] = useState(false);
   const [index, setIndex] = useState(0);
   const [progress, setProgress] = useState(0);
-  const [muted, setMuted] = useState(true);
+  const [muted, setMuted] = useState(() => getPersistedMuted());
   const [loaded, setLoaded] = useState(false);
   const [liked, setLiked] = useState(false);
   const [likesCount, setLikesCount] = useState(0);
@@ -339,7 +340,10 @@ export default function WaveViewer() {
             src={current.media_url}
             useAutoplay={false}
             muted={muted}
-            onMuteChange={setMuted}
+            onMuteChange={(next) => {
+              setMuted(next);
+              setPersistedMuted(next);
+            }}
             onLoadedData={() => setLoaded(true)}
             onError={() => setLoaded(true)}
             className="max-h-full max-w-full object-contain"

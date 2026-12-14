@@ -1,6 +1,6 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { FiHeart, FiMessageCircle, FiRepeat, FiBookmark, FiMoreHorizontal, FiSend, FiX, FiSearch, FiUserPlus, FiUserCheck, FiLoader } from "react-icons/fi";
+import { FiHeart, FiMessageCircle, FiRepeat, FiBookmark, FiMoreHorizontal, FiSend, FiX, FiSearch, FiUserPlus, FiUserCheck, FiLoader, FiVolume2, FiVolumeX } from "react-icons/fi";
 import { FaUser } from "react-icons/fa";
 import { useAuth } from "../context/AuthContext";
 import { useFollow } from "../context/FollowContext";
@@ -8,6 +8,10 @@ import { joinChannel, onChannel } from "../utils/realtime";
 import api from "../utils/api";
 import { showToast } from "../utils/toast";
 import MediaCarousel from "./MediaCarousel";
+import MusicAttachmentPlayer from "./MusicAttachmentPlayer";
+import { getPostMusic, stripMusicMediaFiles } from "../utils/music";
+import { getPersistedMuted, setPersistedMuted, subscribeMutedPref } from "../utils/mediaPrefs";
+import { getPostLikeState, setPostLikeState } from "../utils/postLikeState";
 
 function formatTime(dateStr) {
   if (!dateStr) return "";
@@ -42,25 +46,37 @@ export default function PostCard({ post, onLike: externalOnLike }) {
   const [followLoading, setFollowLoading] = useState(false);
   const [following, setFollowing] = useState([]);
   const [sharing, setSharing] = useState(false);
+  const likeInFlightRef = useRef(false);
+  const [mediaMuted, setMediaMuted] = useState(getPersistedMuted);
+  const hasAudio = Boolean(getPostMusic(post)) || stripMusicMediaFiles(post.media_files).some((file) =>
+    file.type === "video" || Boolean(file.url?.match(/\.(mp4|mov|webm|m4v)$/i)) || file.type === "audio"
+  );
+
+  useEffect(() => subscribeMutedPref(setMediaMuted), []);
 
   const authorId = post.user?.id;
   const isFollowing = authorId ? (followedUsers[authorId] !== undefined ? followedUsers[authorId] : (post.is_following || false)) : false;
 
   useEffect(() => {
-    setLiked(post.is_liked || false);
-    setLikesCount(post.likes_count || 0);
+    const remembered = getPostLikeState(user?.id, post.uuid);
+    setLiked(remembered ? remembered.isLiked : Boolean(post.is_liked));
+  }, [post.uuid, post.is_liked, user?.id]);
+
+  useEffect(() => {
+    const remembered = getPostLikeState(user?.id, post.uuid);
+    setLikesCount(remembered?.likesCount ?? post.likes_count ?? 0);
     setReposted(post.is_reposted || false);
     setRepostsCount(post.reposts_count || 0);
     setSaved(post.is_saved || false);
     setSavesCount(post.saves_count || 0);
     setCommentsCount(post.comments_count || 0);
-  }, [post.uuid, post.is_liked, post.likes_count, post.is_reposted, post.reposts_count, post.is_saved, post.saves_count, post.comments_count]);
+  }, [post.uuid, post.likes_count, post.is_reposted, post.reposts_count, post.is_saved, post.saves_count, post.comments_count, user?.id]);
 
   useEffect(() => {
     joinChannel("relay:feed", {});
     const handler = (payload) => {
       if (String(payload.post_id) === String(post.id)) {
-        if (payload.user_id === user?.id) return;
+        if (user?.id != null && String(payload.user_id) === String(user.id)) return;
         setLikesCount((c) => (payload.unliked ? Math.max(0, c - 1) : c + 1));
       }
     };
@@ -98,15 +114,27 @@ export default function PostCard({ post, onLike: externalOnLike }) {
 
   const handleLike = async () => {
     if (!user) { navigate("/login"); return; }
+    if (likeInFlightRef.current) return;
+    likeInFlightRef.current = true;
     setLiked(!liked);
-    setLikesCount((c) => (liked ? c - 1 : c + 1));
+    setLikesCount((c) => (liked ? Math.max(0, c - 1) : c + 1));
     try {
-      await api.post(`/posts/${post.uuid}/like`);
+      const res = await api.post(`/posts/${post.uuid}/like`);
+      const responseData = res.data?.data || {};
+      const nextLiked = responseData.liked ?? responseData.is_liked ?? !liked;
+      const nextCount = Number.isFinite(responseData.likes_count)
+        ? responseData.likes_count
+        : Math.max(0, likesCount + (liked ? -1 : 1));
+      setLiked(nextLiked);
+      setLikesCount(nextCount);
+      setPostLikeState(user.id, post.uuid, nextLiked, nextCount);
+      externalOnLike?.(post.uuid, nextLiked, nextCount);
     } catch {
       setLiked(liked);
       setLikesCount((c) => (liked ? c + 1 : c - 1));
+    } finally {
+      likeInFlightRef.current = false;
     }
-    externalOnLike?.(post.uuid);
   };
 
   const handleRepost = async () => {
@@ -251,6 +279,14 @@ export default function PostCard({ post, onLike: externalOnLike }) {
                 )}
               </div>
               <p className="text-xs text-gray-400">{formatTime(post.inserted_at)}</p>
+              {getPostMusic(post) && (
+                <MusicAttachmentPlayer
+                  musicTrack={getPostMusic(post)}
+                  autoplay
+                  loop={post.content_type === "current"}
+                  compact
+                />
+              )}
             </div>
             {user?.id !== post.user?.id && (
               <button
@@ -272,12 +308,23 @@ export default function PostCard({ post, onLike: externalOnLike }) {
                 )}
               </button>
             )}
+            {hasAudio && (
+              <button
+                type="button"
+                onClick={() => setPersistedMuted(!mediaMuted)}
+                aria-label={mediaMuted ? "Unmute this and following posts" : "Mute this and following posts"}
+                title={mediaMuted ? "Unmute this and following posts" : "Mute this and following posts"}
+                className="shrink-0 p-1.5 rounded-full text-gray-400 hover:text-tide-500 hover:bg-tide-50 dark:hover:bg-tide-900/20 transition-colors"
+              >
+                {mediaMuted ? <FiVolumeX size={16} /> : <FiVolume2 size={16} />}
+              </button>
+            )}
             <button className="text-gray-300 hover:text-gray-500 dark:hover:text-gray-400 transition-colors p-1">
               <FiMoreHorizontal size={16} />
             </button>
           </div>
 
-          {post.media_files?.length > 0 && (
+          {stripMusicMediaFiles(post.media_files).length > 0 && (
             <div className="mb-3 rounded-xl overflow-hidden border border-gray-100 dark:border-zinc-800">
               <MediaCarousel files={post.media_files} />
             </div>
@@ -327,6 +374,9 @@ export default function PostCard({ post, onLike: externalOnLike }) {
             <div className="flex items-center gap-1 sm:gap-3">
               <button
                 onClick={handleLike}
+                disabled={likeInFlightRef.current}
+                aria-pressed={liked}
+                aria-label={liked ? "Unlike post" : "Like post"}
                 className={`flex items-center gap-1.5 text-sm font-medium px-3 py-1.5 rounded-full transition-all duration-200 ${
                   liked
                     ? "text-coral-500 bg-coral-50 dark:bg-coral-900/20 hover:bg-coral-100 dark:hover:bg-coral-900/30"

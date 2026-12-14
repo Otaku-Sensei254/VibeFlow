@@ -14,4 +14,11 @@ module.exports = function setupProxy(app) {
       ws: true,
     })
   );
+  // Locally stored uploads (priv/static/uploads on the Phoenix side)
+  app.use(
+    createProxyMiddleware("/uploads", {
+      target: "http://localhost:4000",
+      changeOrigin: true,
+    })
+  );
 };

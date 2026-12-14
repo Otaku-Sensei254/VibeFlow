@@ -3,7 +3,7 @@ import { FiChevronLeft, FiChevronRight } from "react-icons/fi";
 
 import CustomVideoPlayer from "./CustomVideoPlayer";
 
-function VideoSlide({ src, isVisible }) {
+function VideoSlide({ src, isVisible, defaultMuted, muted, onMuteChange }) {
   const playerRef = useRef(null);
   const observerRef = useRef(null);
 
@@ -14,7 +14,12 @@ function VideoSlide({ src, isVisible }) {
     observerRef.current = new IntersectionObserver(
       ([entry]) => {
         if (entry.isIntersecting && isVisible) {
-          el.play().catch(() => {});
+          el.play().catch((err) => {
+            if (err?.name === "NotAllowedError" && !el.muted) {
+              el.muted = true;
+              el.play().catch(() => {});
+            }
+          });
         } else {
           el.pause();
         }
@@ -40,12 +45,18 @@ function VideoSlide({ src, isVisible }) {
       src={src}
       autoPlay={false}
       useAutoplay={false}
+      initialMuted={defaultMuted}
+      muted={muted}
+      onMuteChange={onMuteChange}
       className="w-full max-h-[32rem]"
     />
   );
 }
 
-export default function MediaCarousel({ files }) {
+export default function MediaCarousel({ files: allFiles, defaultMuted, muted, onMuteChange }) {
+  // Music accompaniment (audio entries carrying music_track_id) is not a
+  // slide — it renders via MusicAttachmentPlayer next to the media.
+  const files = (allFiles || []).filter((f) => !f.music_track_id);
   const [current, setCurrent] = useState(0);
   const [showArrows, setShowArrows] = useState(false);
   const touchStart = useRef(null);
@@ -75,6 +86,8 @@ export default function MediaCarousel({ files }) {
 
   const hasMultiple = files.length > 1;
 
+  if (!files.length) return null;
+
   return (
     <div
       className="relative rounded-xl overflow-hidden bg-black/5 dark:bg-black/20 select-none"
@@ -95,7 +108,7 @@ export default function MediaCarousel({ files }) {
           return (
             <div key={i} className="min-w-0 w-full shrink-0">
               {isVideo ? (
-                <VideoSlide src={file.url} isVisible={i === current} />
+                <VideoSlide src={file.url} isVisible={i === current} defaultMuted={defaultMuted} muted={muted} onMuteChange={onMuteChange} />
               ) : isAudio ? (
                 <div className="p-6 flex items-center justify-center bg-zinc-900">
                   <audio src={file.url} controls className="w-full max-w-md" />
